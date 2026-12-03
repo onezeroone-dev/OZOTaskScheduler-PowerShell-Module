@@ -172,12 +172,7 @@ This function writes a file and returns no output.
 - The file contains every key described in [about_OZOTaskDefinition](about_OZOTaskDefinition.md) except the account; a task created from the file runs as SYSTEM unless it has only an `AtLogon` trigger.
 - The file is written as UTF-8 with a byte order mark, in both PowerShell 7 and Windows PowerShell 5.1, so `New-OZOScheduledTask` and `Set-OZOScheduledTask` read it correctly in either edition.
 - Weekly start times are written in the `h:mm tt` format with English AM and PM, for example `8:00 PM`, whatever the computer's culture, so the file can be used on a computer with any culture.
-
-### Known issues
-
-The following are bugs, not intended behaviour. Do not rely on them; they may change in a future version.
-
-- After a task's `OnceDateTime` has passed, a file exported from it can't be used while `Once` is `true`, because a date in the past fails validation.
+- A task whose one-time trigger has passed is exported with `Once` set to `true` and the past `OnceDateTime`. When the file is used again, the one-time trigger is skipped with a warning, as long as the task also has a weekly or startup trigger. See [OnceDateTime](about_OZOTaskDefinition.md#oncedatetime).
 
 ## Related Links
 

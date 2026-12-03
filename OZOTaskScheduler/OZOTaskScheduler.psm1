@@ -41,6 +41,11 @@ Class OZOOnceDateTime {
         # Return
         return $Return
     }
+    # METHODS: IsExpired method
+    Hidden [Boolean] IsExpired() {
+        # Return true if DateTime is a date in the past and RandomDelay is in range, so the past date is the only problem
+        return ([Boolean]($this.DateTime -As [DateTime]) -eq $true -And [DateTime]$this.DateTime -lt (Get-Date) -And $this.RandomDelay -ge 0 -And $this.RandomDelay -le $this.RandomDelayMax)
+    }
 }
 # OZOSchedule class
 Class OZOSchedule {
@@ -207,9 +212,15 @@ Class OZOTask {
             }
             # Determine if Once is true and OnceDateTime is invalid
             If ($this.Once -eq $true -And $null -ne $this.OnceDateTime -And $this.OnceDateTime.Valid -eq $false) {
-                # Once is true and OnceDateTime is invalid; log an error
-                $this.ozoLogger.Write(($this.Name + " Once is enabled but OnceDateTime is not valid."),"Error")
-                $Return = $false
+                # Once is true and OnceDateTime is invalid; determine if the only problem is a date in the past and a startup or weekly trigger will still be created
+                If ($this.OnceDateTime.IsExpired() -eq $true -And ($this.AtReboot -eq $true -Or ($this.Scheduled -eq $true -And @($this.OZOSchedules | Where-Object {$_.Valid -eq $true}).Count -gt 0))) {
+                    # Date is in the past and another trigger remains; log a warning, and AddTask skips the one-time trigger because it isn't valid
+                    $this.ozoLogger.Write(($this.Name + " OnceDateTime '" + $this.OnceDateTime.DateTime + "' is in the past, so the one-time trigger will be skipped."),"Warning")
+                } Else {
+                    # OnceDateTime can't be used and no other trigger remains, or it isn't a valid date; log an error
+                    $this.ozoLogger.Write(($this.Name + " Once is enabled but OnceDateTime is not valid."),"Error")
+                    $Return = $false
+                }
             }
             # Determine if no triggers are set
             If ($this.AtLogon -eq $false -And $this.Scheduled -eq $false -And $this.Once -eq $false -And $this.AtReboot -eq $false) {

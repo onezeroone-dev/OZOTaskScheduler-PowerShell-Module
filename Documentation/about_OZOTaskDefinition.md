@@ -205,8 +205,10 @@ Invalid entries are skipped, as long as at least one entry is valid. If `Schedul
 
 | Key | Description |
 |-----|-------------|
-| `DateTime` | The date and time the task runs, as an ISO 8601 value. It must not be in the past. |
+| `DateTime` | The date and time the task runs, as an ISO 8601 value. It must not be in the past when `Once` is the only weekly, one-time or startup trigger. |
 | `RandomDelay` | The maximum number of seconds by which the start time is randomly delayed, from `0` to `3600`. |
+
+When `Once` is `true` and `OnceDateTime` is in the past, but the definition also has a weekly (`Scheduled`) or startup (`AtReboot`) trigger, the one-time trigger is skipped with a warning and the other triggers are registered. A definition exported after its one-time trigger has passed can therefore still be used. When `Once` is the only such trigger, a past date fails validation.
 
 ## Generating a compressed JSON string
 

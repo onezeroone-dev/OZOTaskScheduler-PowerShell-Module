@@ -104,7 +104,7 @@ value. **Verified** against Microsoft Learn (TaskSettings.DeleteExpiredTaskAfter
 | 7 | `Validates` throws when Script and Directory are empty | Fixed (commit 5) |
 | 8 | Integration test prompts at Remove | Fixed (commit 2) |
 | 9 | AtLogon-only principal unverified | Open (lab) |
-| 10 | Past OnceDateTime blocks Set | Open (decision: warn and skip) |
+| 10 | Past OnceDateTime blocks Set | Fixed (commit 12): warn and skip, as decided; still rejected when Once is the only weekly/one-time/startup trigger |
 | 11 | Style nits; unused `OZO` in RequiredModules | Open |
 | C1 | `TaskName` is a wildcard and matches every folder (Critical) | Fixed (commit 3) |
 | I1 | A `Settings` block without `Compatibility` throws | Fixed (commit 5) |

@@ -225,6 +225,7 @@ When you use the `PassThru` parameter, this function returns an [OZOTask](OZOTas
 - The task name in the definition is matched literally, and the task can be in any Task Scheduler folder. If tasks with that name exist in more than one folder, the function logs an error and makes no change.
 - The task runs `.ps1` scripts as `powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy RemoteSigned -File "<Script>" <Parameters>`, and all other files as `cmd.exe /Q /C "<Script>" <Parameters>`.
 - Tasks with `Scheduled`, `Once` or `AtReboot` triggers always run as the SYSTEM account; there is currently no JSON option to choose a different account. To run a task as a different user, create it with this module first, then change its principal in Task Scheduler or with `Set-ScheduledTask`.
+- A definition whose `OnceDateTime` has passed, such as one exported after the one-time trigger ran, can still be used when it also has a weekly or startup trigger: the one-time trigger is skipped with a warning. See [OnceDateTime](about_OZOTaskDefinition.md#oncedatetime).
 
 ## Related Links
 

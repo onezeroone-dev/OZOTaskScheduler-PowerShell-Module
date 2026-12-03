@@ -369,4 +369,45 @@ Describe "Regression tests" {
             Disable-OZOScheduledTask -TaskName "Example" -Verbose 4>$null | Should -BeNullOrEmpty
         }
     }
+
+    Describe "Bug 10: a past OnceDateTime is skipped with a warning when another trigger remains" {
+        BeforeEach {
+            $script:Definition.Once = $true
+            $script:Definition.OnceDateTime = [PSCustomObject]@{ DateTime = "2000-01-01T09:00:00"; RandomDelay = 0 }
+        }
+        It "registers the startup trigger and skips the one-time trigger" {
+            New-OZOScheduledTask -JsonString ($script:Definition | ConvertTo-Json -Depth 5 -Compress)
+            $script:OZOTestTasks.Count | Should -Be 1
+            @($script:OZOTestTasks[0].Triggers | Where-Object { $_.CimClass.CimClassName -eq "MSFT_TaskTimeTrigger" }).Count | Should -Be 0
+            @($script:OZOTestTasks[0].Triggers | Where-Object { $_.CimClass.CimClassName -eq "MSFT_TaskBootTrigger" }).Count | Should -Be 1
+            (Get-OZOTestLogMessage -Level Warning) -join "`n" | Should -Match "is in the past, so the one-time trigger will be skipped"
+        }
+        It "registers the weekly triggers and skips the one-time trigger" {
+            $script:Definition.AtReboot = $false
+            $script:Definition.Scheduled = $true
+            $script:Definition.Schedules = @([PSCustomObject]@{ WeekDay = "Monday"; StartTime = "8:00 AM"; RandomDelay = 0 })
+            New-OZOScheduledTask -JsonString ($script:Definition | ConvertTo-Json -Depth 5 -Compress)
+            @($script:OZOTestTasks[0].Triggers | Where-Object { $_.CimClass.CimClassName -eq "MSFT_TaskWeeklyTrigger" }).Count | Should -Be 1
+            @($script:OZOTestTasks[0].Triggers | Where-Object { $_.CimClass.CimClassName -eq "MSFT_TaskTimeTrigger" }).Count | Should -Be 0
+        }
+        It "still rejects a past date when Once is the only trigger" {
+            $script:Definition.AtReboot = $false
+            New-OZOScheduledTask -JsonString ($script:Definition | ConvertTo-Json -Depth 5 -Compress)
+            Should -Invoke Register-ScheduledTask -ModuleName OZOTaskScheduler -Times 0 -Exactly
+            (Get-OZOTestLogMessage -Level Error) -join "`n" | Should -Match "OnceDateTime is not valid"
+        }
+        It "still rejects a OnceDateTime that isn't a date, even with other triggers" {
+            $script:Definition.OnceDateTime.DateTime = "someday"
+            New-OZOScheduledTask -JsonString ($script:Definition | ConvertTo-Json -Depth 5 -Compress)
+            Should -Invoke Register-ScheduledTask -ModuleName OZOTaskScheduler -Times 0 -Exactly
+        }
+        It "lets an exported task whose one-time trigger has passed be set again" {
+            $script:OZOTestTasks.Add((New-OZOTestScheduledTask -TaskName "Example" -Action (New-ScheduledTaskAction -Execute "cmd.exe" -Argument ('/Q /C "' + $script:Script + '" ') -WorkingDirectory ([String]$TestDrive)) -Trigger @((New-ScheduledTaskTrigger -AtStartup), (New-ScheduledTaskTrigger -Once -At "2000-01-01T09:00:00"))))
+            $OutFile = Join-Path -Path $TestDrive -ChildPath "Expired.json"
+            Export-OZOScheduledTask -TaskName "Example" -OutFile $OutFile
+            Set-OZOScheduledTask -JsonFile $OutFile
+            Should -Invoke Register-ScheduledTask -ModuleName OZOTaskScheduler -Times 1 -Exactly
+            @($script:OZOTestTasks[0].Triggers | Where-Object { $_.CimClass.CimClassName -eq "MSFT_TaskBootTrigger" }).Count | Should -Be 1
+        }
+    }
 }
