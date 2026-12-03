@@ -1,43 +1,60 @@
-## OZOSchedule
-This class is part of the [OZOTaskScheduler PowerShell Module](../README.md).
+# OZOSchedule class
 
-## Description
-Internal class that validates and stores a single schedule definition for a task. It provides the task trigger metadata used by the module when creating weekly scheduled tasks.
+Module: [OZOTaskScheduler](../README.md)
 
-## Important Note
-This is an **internal class** used by `OZOTask` to validate and process daily and weekly schedule definitions. It is not intended for direct use by module consumers.
+Represents one weekly trigger of a scheduled task.
+
+## Definition
+
+```powershell
+class OZOSchedule
+```
+
+The `OZOSchedules` property of an [OZOTask](OZOTask.md) holds one `OZOSchedule` object for each weekday the task runs on. `Import-Module` doesn't make PowerShell classes available to the caller; to create an `OZOSchedule` directly, load the module with `using module OZOTaskScheduler`.
+
+## Examples
+
+### Example 1: List the schedules of a task
+
+```powershell
+(Get-OZOScheduledTask -TaskName "Example Scheduled Task").OZOSchedules |
+    Format-Table -Property WeekDay, StartTime, RandomDelay, Valid
+```
+
+This example lists the weekday, start time and random delay of each weekly trigger, and whether each one is valid.
+
+## Remarks
+
+- The constructor takes an object with `WeekDay`, `StartTime` and `RandomDelay` properties, such as one entry of the `Schedules` list in a [task definition](about_OZOTaskDefinition.md#schedules), and sets `Valid` by calling `Validates()`.
+- A schedule is valid when `WeekDay` is a day name from Sunday to Saturday, `StartTime` can be converted to a `DateTime`, and `RandomDelay` is from 0 to `RandomDelayMax` (3600) seconds.
+- When a task is registered, invalid schedules are skipped, as long as at least one schedule is valid.
+- When a task is read from Task Scheduler, a weekly trigger that covers several days becomes one `OZOSchedule` per day, and `StartTime` is formatted as `h:mm tt`, for example `8:00 AM`.
 
 ## Constructors
 
-**Full Constructor**
-```
-OZOSchedule($Schedule)
-```
-Creates a new instance from a schedule object.
-- `$Schedule`: A schedule definition containing `RandomDelay`, `WeekDay`, and `StartTime`
+| Name | Description |
+|------|-------------|
+| `OZOSchedule(Object)` | Creates a schedule from an object with `WeekDay`, `StartTime` and `RandomDelay` properties, and validates it. |
 
 ## Properties
-Public properties:
-- `$Valid`: Boolean indicating whether the schedule is valid
-- `$RandomDelay`: Random delay in seconds for the trigger
-- `$RandomDelayMax`: Maximum allowed random delay in seconds (`3600`)
-- `$StartTime`: The time the task should start
-- `$WeekDay`: The day of the week for the scheduled trigger
 
-Hidden properties:
-- `$Weekdays`: a list used for weekday validation
+| Name | Type | Description |
+|------|------|-------------|
+| `RandomDelay` | Int32 | The maximum number of seconds by which the start time is randomly delayed. |
+| `RandomDelayMax` | Int32 | The largest allowed `RandomDelay`: 3600 seconds. |
+| `StartTime` | String | The time of day the task starts. |
+| `Valid` | Boolean | True if the schedule passed validation when it was created. |
+| `WeekDay` | String | The day of the week the task runs on. |
+| `Weekdays` | List[String] | (Hidden) The allowed `WeekDay` values, Sunday to Saturday. |
 
 ## Methods
-- **Validates()**
-  Validates the schedule definition by checking that the random delay is within range, the start time can be parsed as a `DateTime`, and the weekday is recognized.
-  - Returns: `Boolean` - `$true` if valid, `$false` otherwise
 
-## How It Works
-1. The constructor populates the schedule properties from the provided object
-2. `Validates()` checks the values for correctness
-3. The result is stored in `$Valid` and used by the task creation logic
+| Name | Description |
+|------|-------------|
+| `Validates()` | Returns True if `WeekDay`, `StartTime` and `RandomDelay` are all valid. |
 
-## See Also
+## Related Links
+
 - [OZOTask](OZOTask.md)
-- [OZOJsonTask](OZOJsonTask.md)
-- [New-OZOScheduledTask](New-OZOScheduledTask.md)
+- [OZOOnceDateTime](OZOOnceDateTime.md)
+- [about_OZOTaskDefinition](about_OZOTaskDefinition.md)

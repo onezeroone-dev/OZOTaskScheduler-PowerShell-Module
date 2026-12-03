@@ -15,7 +15,7 @@ Class OZOOnceDateTime {
         # Set properties
         $this.DateTime    = $OnceDateTime.DateTime
         $this.RandomDelay = $OnceDateTime.RandomDelay
-        # Call validates to set valid
+        # Call Validates to set Valid
         $this.Valid = $this.Validates()
     }
     # METHODS: Validates method
@@ -52,7 +52,7 @@ Class OZOSchedule {
     # PROPERTIES: Strings
     [String] $StartTime = $null
     [String] $WeekDay   = $null
-    # PROPERTIES: String Lists
+    # PROPERTIES: Hidden String Lists
     Hidden [System.Collections.Generic.List[String]] $Weekdays = @("Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday")
     # METHODS: Constructor method
     OZOSchedule($Schedule) {
@@ -60,7 +60,7 @@ Class OZOSchedule {
         $this.RandomDelay = $Schedule.RandomDelay
         $this.StartTime   = $Schedule.StartTime
         $this.WeekDay     = $Schedule.WeekDay
-        # Call validates to set valid
+        # Call Validates to set Valid
         $this.Valid = $this.Validates()
     }
     # METHODS: Validates method
@@ -96,8 +96,9 @@ Class OZOTask {
     [Boolean] $AtLogon   = $false
     # PROPERTIES: OZOOnceDateTimes
     [OZOOnceDateTime] $OnceDateTime = $null
-    # PROPERTIES: PSCustomObjects
+    # PROPERTIES: Hidden PSCustomObjects
     Hidden [PSCustomObject] $ozoLogger = $null
+    # PROPERTIES: PSCustomObjects
     [PSCustomObject] $Settings  = $null
     # PROPERTIES: OZOSchedule Lists
     [System.Collections.Generic.List[OZOSchedule]] $OZOSchedules = @()
@@ -110,21 +111,21 @@ Class OZOTask {
     # PROPERTIES: String Lists
     [System.Collections.Generic.List[String]] $Compatibilities = @("At","V1","Vista","Win7","Win8")
     [System.Collections.Generic.List[String]] $MultipleInstancesValues = @("IgnoreNew","Parallel","Queue")
-    # METHODS: Constructor method - Disable, Enable, Export, Get, Remove
+    # METHODS: Constructor method (by name; populates from an existing task)
     OZOTask([String]$Name) {
-        # Set Properties
+        # Set properties
         $this.Name = $Name
         # Create a logger object
         $this.ozoLogger = (New-OZOLogger)
-        # Determine if task exists
+        # Determine if the task exists
         If ($this.Exists() -eq $true) {
             # Task exists; populate from existing task
             $this.GetExistingTask()
         }
     }
-    # METHODS: Constructor method - full
+    # METHODS: Constructor method (full definition)
     OZOTask([String]$Name,[String]$Script,[String]$Parameters,[String]$Directory,[Boolean]$Disabled,[PSCustomObject]$Settings,[String]$User,[Boolean]$AtLogon,[Boolean]$AtReboot,[Boolean]$Once,[PSCustomObject]$OnceDateTime,[Boolean]$Scheduled,[System.Collections.Generic.List[PSCustomObject]]$Schedules) {
-        # Set Properties
+        # Set properties
         $this.Name       = $Name
         $this.Script     = $Script
         $this.Parameters = $Parameters
@@ -138,75 +139,73 @@ Class OZOTask {
         $this.Scheduled  = $Scheduled       
         # Create a logger object
         $this.ozoLogger = (New-OZOLogger)
-        # Iterate over schedules
+        # Iterate over Schedules
         ForEach ($Schedule in $Schedules) {
-            # Instantiate an OZOSchedule object and add it to the schedules list
-            #$this.OZOSchedules.Add(([OZOSchedule]::new([String]$Schedule.StartTime,[Int32]$Schedule.RandomDelay,[String]$Schedule.WeekDay)))
+            # Instantiate an OZOSchedule object and add it to OZOSchedules
             $this.OZOSchedules.Add(([OZOSchedule]::new($Schedule)))
         }
         # Determine if Once is set
         If ($this.Once -eq $true) {
             # Once is set; instantiate the OnceDateTime object
-            #$this.OnceDateTime = [OZOOnceDateTime]::new([String]$OnceDateTime.DateTime,[Int32]$OnceDateTime.RandomDelay)
             $this.OnceDateTime = [OZOOnceDateTime]::new($OnceDateTime)
         }
     }
-    # METHODS: Validation method
+    # METHODS: Validates method
     [Boolean] Validates() {
         # Control variable
         [Boolean] $Return = $true
         # Determine if the Name property is null or empty
         If ([String]::IsNullOrEmpty($this.Name) -eq $true) {
-            # Name is null or empty
+            # Name is null or empty; log an error
             $this.ozoLogger.Write("Missing value for Name.","Error")
             $Return = $false
         } Else {
             # Determine if the Script property is null or empty
             If ([String]::IsNullOrEmpty($this.Script) -eq $true) {
-                # Compatibility is null or empty
+                # Script is null or empty; log an error
                 $this.ozoLogger.Write(($this.Name + " Script value is missing."),"Error")
                 $Return = $false
             } Else {
-                # Determine if script exists
+                # Determine if the script exists
                 If ([Boolean](Test-Path -Path $this.Script) -eq $true) {
-                    # Determine if Directory is null or empty
+                    # Script exists; determine if Directory is null or empty
                     If ([String]::IsNullOrEmpty($this.Directory)) {
                         # Directory is null or empty; set to parent of script
                         $this.Directory = (Split-Path -Path $this.Script -Parent)
                     }
                 } Else {
-                    # Script does not exist
+                    # Script does not exist; log an error
                     $this.ozoLogger.Write(($this.Name + " script does not exist."),"Error")
                     $Return = $false
                 }
             }
-            # Determine if Scheduled is set and there are no valid schedules
+            # Determine if Scheduled is set and no schedule is valid
             If ($this.Scheduled -eq $true -And ($this.OZOSchedules | Where-Object {$_.Valid -eq $true}).Count -eq 0) {
-                # Scheduled is set and there are no valid schedules
+                # Scheduled is set and no schedule is valid; log an error
                 $this.ozoLogger.Write(($this.Name + " Scheduled is enabled but no valid schedules were found."),"Error")
                 $Return = $false
             }
             # Determine if Once is true and OnceDateTime is null
             If ($this.Once -eq $true -And $null -eq $this.OnceDateTime) {
-                # Once is true and OnceDateTime is null
+                # Once is true and OnceDateTime is null; log an error
                 $this.ozoLogger.Write(($this.Name + " Once is enabled but OnceDateTime is null."),"Error")
                 $Return = $false
             }
-            # Determine if Once is true and OnceDateTime is not null and OnceDateTime is not valid
+            # Determine if Once is true and OnceDateTime is invalid
             If ($this.Once -eq $true -And $null -ne $this.OnceDateTime -And $this.OnceDateTime.Valid -eq $false) {
-                # Once is true and OnceDateTime not null and OnceDateTime is not valid
+                # Once is true and OnceDateTime is invalid; log an error
                 $this.ozoLogger.Write(($this.Name + " Once is enabled but OnceDateTime is not valid."),"Error")
                 $Return = $false
             }
             # Determine if no triggers are set
             If ($this.AtLogon -eq $false -And $this.Scheduled -eq $false -And $this.Once -eq $false -And $this.AtReboot -eq $false) {
-                # No triggers are set
+                # No triggers are set; log an error
                 $this.ozoLogger.Write(($this.Name + " No triggers are set."),"Error")
                 $Return = $false
             }
             # Determine if AtLogon is set and any other trigger is set
             If ($this.AtLogon -eq $true -And ($this.Scheduled -eq $true -Or $this.Once -eq $true -Or $this.AtReboot -eq $true)) {
-                # AtLogon is set and any other trigger is set
+                # AtLogon and another trigger are set; log a warning that AtLogon will be ignored
                 $this.ozoLogger.Write(($this.Name + " AtLogon is enabled but other triggers are also set. AtLogon will be ignored."),"Warning")
             }
             # Determine if Settings is null
@@ -234,7 +233,7 @@ Class OZOTask {
             }
             # Determine if Compatibility is not found in Compatibilities
             If ($this.Compatibilities -NotContains $this.Settings.Compatibility) {
-                # Compatibility is not found in Compatibilities
+                # Compatibility is not found in Compatibilities; set it to Win8
                 $this.Settings.Compatibility = "Win8"
             }
             # Determine if MultipleInstances is set and not found in MultipleInstancesValues
@@ -245,14 +244,14 @@ Class OZOTask {
             }
             # Determine if Directory is null or empty
             If ([String]::IsNullOrEmpty($this.Directory)) {
-                # Directory is null or empty
+                # Directory is null or empty; set to parent of script
                 $this.Directory = (Split-Path -Path $this.Script -Parent)
             }
         }
         # Return
         return $Return
     }
-    # METHODS: TaskExists method
+    # METHODS: Exists method
     [Boolean] Exists() {
         # Control variable
         [Boolean] $Return = $true
@@ -264,11 +263,11 @@ Class OZOTask {
         # Return
         Return $Return
     }
-    # METHODS: Populate from existing task method
+    # METHODS: GetExistingTask method
     Hidden [Void] GetExistingTask() {
         # Determine if the task exists
         If ([Boolean]($ScheduledTask = Get-ScheduledTask -TaskName $this.Name -ErrorAction SilentlyContinue) -eq $true) {
-            # Task exists; populate properties from existing task
+            # Task exists; get the task to populate properties from
             $ScheduledTask = (Get-ScheduledTask -TaskName $this.Name)
             # Populate Disabled
             $this.Disabled = -Not [Boolean]$ScheduledTask.Settings.Enabled
@@ -294,15 +293,15 @@ Class OZOTask {
             }
             # Populate User (handling user will be introduced in a future update)
             #$this.User = [String]$ScheduledTask.Principal.UserId
-            # Populate Actions (including Directory, Script, and Parameters)
+            # Get the first action; it holds Directory, Script and Parameters
             $Action = $ScheduledTask.Actions | Select-Object -First 1
             # Determine if Action is not null
             If ($null -ne $Action) {
                 # Action is not null; set Directory
                 $this.Directory = [String]$Action.WorkingDirectory
-                # Determine if the action is a PowerShell
+                # Determine if the action is a PowerShell executable
                 If ($Action.Execute -match 'powershell\.exe$') {
-                    # Action is a PowerShell executable
+                    # Action is a PowerShell executable; match the script and parameters
                     $ActionMatch = [Regex]::Match([String]$Action.Arguments, '-File\s+"(?<Script>[^"]+)"\s*(?<Parameters>.*)$')
                     # Determine if the PowerShell action matches the expected format
                     If ($ActionMatch.Success) {
@@ -310,12 +309,12 @@ Class OZOTask {
                         $this.Script = $ActionMatch.Groups['Script'].Value
                         $this.Parameters = $ActionMatch.Groups['Parameters'].Value
                     } Else {
-                        # PowerShell action does not match the expected format
+                        # PowerShell action does not match the expected format; log a warning
                         $this.ozoLogger.Write(($this.Name + " uses an unsupported PowerShell action format."), "Warning")
                     }
-                # Determine if the action is a CMD executable
+                # ElseIf determine if the action is a CMD executable
                 } ElseIf ($Action.Execute -match 'cmd\.exe$') {
-                    # Action is a CMD executable
+                    # Action is a CMD executable; match the script and parameters
                     $ActionMatch = [Regex]::Match([String]$Action.Arguments, '/Q\s+/C\s+"(?<Script>[^"]+)"\s*(?<Parameters>.*)$')
                     # Determine if the CMD action matches the expected format
                     If ($ActionMatch.Success) {
@@ -323,11 +322,11 @@ Class OZOTask {
                         $this.Script = $ActionMatch.Groups['Script'].Value
                         $this.Parameters = $ActionMatch.Groups['Parameters'].Value
                     } Else {
-                        # CMD action does not match the expected format
+                        # CMD action does not match the expected format; log a warning
                         $this.ozoLogger.Write(($this.Name + " uses an unsupported CMD action format."), "Warning")
                     }
                 } Else {
-                    # Action is an unsupported executable
+                    # Action is an unsupported executable; log a warning
                     $this.ozoLogger.Write(($this.Name + " uses an unsupported action executable."), "Warning")
                 }
             }
@@ -338,13 +337,13 @@ Class OZOTask {
             $this.OnceDateTime = $null
             $this.Scheduled = $false
             $this.OZOSchedules.Clear()
-            # Iterate over the triggers and map to properties
+            # Iterate over the triggers to map them to properties
             ForEach ($Trigger in $ScheduledTask.Triggers) {
                 # Set default RandomDelay to 0
                 $RandomDelay = 0
-                # Determine if the trigger has a RandomDelay property and it is not null or empty
+                # Determine if the trigger has a RandomDelay
                 If ([String]::IsNullOrEmpty([String]$Trigger.RandomDelay) -eq $false) {
-                    # Trigger has a RandomDelay property and it is not null or empty; convert to seconds
+                    # Trigger has a RandomDelay; convert it to seconds
                     $RandomDelay = [Int32][System.Xml.XmlConvert]::ToTimeSpan([String]$Trigger.RandomDelay).TotalSeconds
                 }
                 # Switch on the trigger's CimClassName to map to properties
@@ -352,9 +351,9 @@ Class OZOTask {
                     'MSFT_TaskWeeklyTrigger' {
                         # Trigger is MSFT_TaskWeeklyTrigger; set Scheduled to true
                         $this.Scheduled = $true
-                        # Determine the StartTime for the trigger
+                        # Set StartTime from the trigger's StartBoundary
                         $StartTime = ([DateTime]$Trigger.StartBoundary).ToString("h:mm tt")
-                        # Define a list of weekdays with their corresponding values for bitwise comparison
+                        # Define the weekdays and their DaysOfWeek bit values
                         $Weekdays = @(
                             [PSCustomObject]@{ Name = "Sunday";    Value = 1  },
                             [PSCustomObject]@{ Name = "Monday";    Value = 2  },
@@ -364,11 +363,11 @@ Class OZOTask {
                             [PSCustomObject]@{ Name = "Friday";    Value = 32 },
                             [PSCustomObject]@{ Name = "Saturday";  Value = 64 }
                         )
-                        # Iterate on Weekdays
+                        # Iterate over Weekdays
                         ForEach ($Weekday in $Weekdays) {
-                            # Determine if the current weekday is included in the trigger's DaysOfWeek using bitwise AND
+                            # Determine if the weekday is in the trigger's DaysOfWeek
                             If (([Int32]$Trigger.DaysOfWeek -band $Weekday.Value) -ne 0) {
-                                # Current weekday is included in the trigger's DaysOfWeek; create an OZOSchedule object and add it to the OZOSchedules list
+                                # Weekday is in DaysOfWeek; add an OZOSchedule for it
                                 $this.OZOSchedules.Add([OZOSchedule]::new([PSCustomObject]@{
                                     WeekDay = $Weekday.Name
                                     StartTime = $StartTime
@@ -403,6 +402,7 @@ Class OZOTask {
                         break
                     }
                     Default {
+                        # Trigger is an unsupported type; log a warning
                         $this.ozoLogger.Write(($this.Name + " uses an unsupported trigger type: " + $Trigger.CimClass.CimClassName + "."), "Warning")
                         # Break
                         break
@@ -410,11 +410,11 @@ Class OZOTask {
                 }
             }
         } Else {
-            # Task does not exist
+            # Task does not exist; log an error
             $this.ozoLogger.Write(("Failed to get the " + $this.Name + " task with error " + $_ + "."), "Error")
         }
     }
-    # METHODS: Priority value method
+    # METHODS: GetPriorityValue method
     Hidden [Int32] GetPriorityValue() {
         # Local variables
         [Int32] $Priority = 7
@@ -441,96 +441,96 @@ Class OZOTask {
         # Return
         return $Priority
     }
-    # METHODS: Settings parameters method
+    # METHODS: GetSettingsParameters method
     Hidden [Hashtable] GetSettingsParameters() {
-        # Control variable
+        # Control variable; Compatibility and StartWhenAvailable are always set
         [Hashtable] $SettingsParameters = @{
             Compatibility      = $this.Settings.Compatibility
             StartWhenAvailable = $true
         }
         # Determine if AllowDemandStart is false
         If ($this.Settings.AllowDemandStart -eq $false) {
-            # AllowDemandStart is false
+            # AllowDemandStart is false; set DisallowDemandStart
             $SettingsParameters.DisallowDemandStart = $true
         }
         # Determine if AllowHardTerminate is false
         If ($this.Settings.AllowHardTerminate -eq $false) {
-            # AllowHardTerminate is false
+            # AllowHardTerminate is false; set DisallowHardTerminate
             $SettingsParameters.DisallowHardTerminate = $true
         }
         # Determine if AllowStartOnRemoteAppSession is false
         If ($this.Settings.AllowStartOnRemoteAppSession -eq $false) {
-            # AllowStartOnRemoteAppSession is false
+            # AllowStartOnRemoteAppSession is false; set DisallowStartOnRemoteAppSession
             $SettingsParameters.DisallowStartOnRemoteAppSession = $true
         }
         # Determine if DeleteExpiredTaskAfter is set
         If ([String]::IsNullOrEmpty($this.Settings.DeleteExpiredTaskAfter) -eq $false) {
-            # Determine if DeleteExpiredTaskAfter is not zero (PT0S)
+            # DeleteExpiredTaskAfter is set; determine if it is not zero (PT0S)
             If ($this.Settings.DeleteExpiredTaskAfter -ne "PT0S") {
-                # DeleteExpiredTaskAfter is set; Try to convert it to a TimeSpan
+                # DeleteExpiredTaskAfter is not zero; try to convert it to a TimeSpan
                 Try {
                     $SettingsParameters.DeleteExpiredTaskAfter = [System.Xml.XmlConvert]::ToTimeSpan([String]$this.Settings.DeleteExpiredTaskAfter)
                     # Success
                 } Catch {
-                    # Failure
+                    # Failure; log a warning
                     $this.ozoLogger.Write(($this.Name + " Settings.DeleteExpiredTaskAfter value '" + $this.Settings.DeleteExpiredTaskAfter + "' is not a valid duration and will be ignored."), "Warning")
                 }
             }
         }
         # Determine if DisallowStartIfOnBatteries is false
         If ($this.Settings.DisallowStartIfOnBatteries -eq $false) {
-            # DisallowStartIfOnBatteries is false
+            # DisallowStartIfOnBatteries is false; set AllowStartIfOnBatteries
             $SettingsParameters.AllowStartIfOnBatteries = $true
         }
         # Determine if DontStopIfGoingOnBatteries is true
         If ($this.Settings.DontStopIfGoingOnBatteries -eq $true) {
-            # DontStopIfGoingOnBatteries is true
+            # DontStopIfGoingOnBatteries is true; set DontStopIfGoingOnBatteries
             $SettingsParameters.DontStopIfGoingOnBatteries = $true
         }
         # Determine if ExecutionTimeLimit is set
         If ([String]::IsNullOrEmpty($this.Settings.ExecutionTimeLimit) -eq $false) {
-            # ExecutionTimeLimit is set; Try to convert it to a TimeSpan
+            # ExecutionTimeLimit is set; try to convert it to a TimeSpan
             Try {
                 $SettingsParameters.ExecutionTimeLimit = [System.Xml.XmlConvert]::ToTimeSpan([String]$this.Settings.ExecutionTimeLimit)
                 # Success
             } Catch {
-                # Failure
+                # Failure; log a warning
                 $this.ozoLogger.Write(($this.Name + " Settings.ExecutionTimeLimit value '" + $this.Settings.ExecutionTimeLimit + "' is not a valid duration and will be ignored."), "Warning")
             }
         }
         # Determine if Hidden is true
         If ($this.Settings.Hidden -eq $true) {
-            # Hidden is true
+            # Hidden is true; set Hidden
             $SettingsParameters.Hidden = $true
         }
-        # Determine if IdleSettings.StopOnIdleEnd is false
+        # Determine if IdleSettings is set and StopOnIdleEnd is false
         If ($null -ne $this.Settings.IdleSettings -And $this.Settings.IdleSettings.StopOnIdleEnd -eq $false) {
-            # IdleSettings.StopOnIdleEnd is false
+            # StopOnIdleEnd is false; set DontStopOnIdleEnd
             $SettingsParameters.DontStopOnIdleEnd = $true
         }
-        # Determine if IdleSettings.RestartOnIdle is true
+        # Determine if IdleSettings is set and RestartOnIdle is true
         If ($null -ne $this.Settings.IdleSettings -And $this.Settings.IdleSettings.RestartOnIdle -eq $true) {
-            # IdleSettings.RestartOnIdle is true
+            # RestartOnIdle is true; set RestartOnIdle
             $SettingsParameters.RestartOnIdle = $true
         }
         # Determine if MultipleInstances is set
         If ([String]::IsNullOrEmpty($this.Settings.MultipleInstances) -eq $false) {
-            # MultipleInstances is set
+            # MultipleInstances is set; pass it through
             $SettingsParameters.MultipleInstances = $this.Settings.MultipleInstances
         }
         # Determine if Priority is set
         If ($null -ne $this.Settings.Priority) {
-            # Priority is set
+            # Priority is set; call GetPriorityValue to resolve it
             $SettingsParameters.Priority = $this.GetPriorityValue()
         }
         # Determine if RunOnlyIfNetworkAvailable is true
         If ($this.Settings.RunOnlyIfNetworkAvailable -eq $true) {
-            # RunOnlyIfNetworkAvailable is true
+            # RunOnlyIfNetworkAvailable is true; set RunOnlyIfNetworkAvailable
             $SettingsParameters.RunOnlyIfNetworkAvailable = $true
         }
         # Determine if WakeToRun is true
         If ($this.Settings.WakeToRun -eq $true) {
-            # WakeToRun is true
+            # WakeToRun is true; set WakeToRun
             $SettingsParameters.WakeToRun = $true
         }
         # Return
@@ -545,17 +545,18 @@ Class OZOTask {
         $scheduledTaskParameters = @{}
         # Determine if the task does not exist and is valid
         If ($this.Exists() -eq $false -And $this.Validates() -eq $true) {
+            # Task does not exist and is valid; build the action, settings and triggers
             ## ACTION PARAMETERS
-            # Determine if this script is a PowerShell script
+            # Determine if the script is a PowerShell script
             If ((Get-Item -Path $this.Script).Extension -eq ".ps1") {
-                # Script is PowerShell; set paramters for New-ScheduledTaskAction with PowerShell executable and arguments
+                # Script is PowerShell; set action parameters for powershell.exe
                 $actionParameters = @{
                     Execute = 'powershell.exe'
                     Argument = ('-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy RemoteSigned  -File "' + $this.Script + '" ' + $this.Parameters)
                     WorkingDirectory = $this.Directory
                 }
             } Else {
-                # Script is not PowerShell; set executable and argument for CMD
+                # Script is not PowerShell; set action parameters for cmd.exe
                 $actionParameters = @{
                     Execute = "cmd.exe"
                     Argument = ('/Q /C "' + $this.Script + '" ' + $this.Parameters)
@@ -563,7 +564,7 @@ Class OZOTask {
                 }
             }
             ## SETTINGS PARAMETERS
-            # Build settings parameters from the Settings configuration
+            # Build settings parameters from Settings
             $settingsParameters = $this.GetSettingsParameters()
             # Determine if Disabled is set
             If ($this.Disabled -eq $true) {
@@ -571,39 +572,39 @@ Class OZOTask {
                 $settingsParameters.Disable = $true
             }
             ## TRIGGERS AND SCHEDULED TASK PARAMETERS
-            # Determine if at least one of Scheduled, Once, or AtReboot is true
+            # Determine if at least one of Scheduled, Once or AtReboot is true
             If ($this.Scheduled -eq $true -Or $this.Once -eq $true -Or $this.AtReboot -eq $true) {
-                # AtLogon is false and one of Scheduled, Once, or AtReboot is true; determine if scheduled is true and at least one schedule is valid
+                # At least one of Scheduled, Once or AtReboot is true; determine if Scheduled is true and at least one schedule is valid
                 If ($this.Scheduled -eq $true -And ($this.OZOSchedules | Where-Object {$_.Valid -eq $true}).Count -gt 0) {
-                    # Schedules is not null and there is at least one valid schedule; iterate over the valid schedules and create triggers
+                    # Scheduled is true and at least one schedule is valid; iterate over the valid schedules
                     ForEach ($Schedule in ($this.OZOSchedules | Where-Object {$_.Valid -eq $true})) {
-                        # Try to create a weekly trigger for each schedule and add the trigger to the list of triggers
+                        # Try to create a weekly trigger and add it to Triggers
                         Try {
                             $Triggers.Add((New-ScheduledTaskTrigger -Weekly -DaysOfWeek $Schedule.Weekday -At $Schedule.StartTime -RandomDelay (New-TimeSpan -Start ([DateTime]$Schedule.StartTime) -End (([DateTime]$Schedule.StartTime).AddSeconds($Schedule.RandomDelay)))))
                             # Success
                         } Catch {
-                            # Failure
+                            # Failure; log an error
                             $this.ozoLogger.Write(("Failed to add schedule for weekday " + $Schedule.Weekday + " with start time " + $Schedule.StartTime + " and random delay " + $Schedule.RandomDelay + " with error " + $_.Exception.Message + "."),"Error")
                         }
                     }
                 }
-                # Determine Once is true and OnceDateTime is not null and is valid
+                # Determine if Once is true and OnceDateTime is valid
                 If ($this.Once -eq $true -And $null -ne $this.OnceDateTime -And $this.OnceDateTime.Valid -eq $true) {
-                    # Once is true, and OnceDateTime is not null and is valid; try to create a one-time trigger and add it to the list of triggers
+                    # Once is true and OnceDateTime is valid; try to create a one-time trigger
                     Try {
                         $Triggers.Add((New-ScheduledTaskTrigger -Once -At $this.OnceDateTime.DateTime -RandomDelay (New-TimeSpan -Start ([DateTime]$this.OnceDateTime.DateTime) -End (([DateTime]$this.OnceDateTime.DateTime).AddSeconds($this.OnceDateTime.RandomDelay)))))
                         # Success
                     } Catch {
-                        # Failure
+                        # Failure; log an error
                         $this.ozoLogger.Write(("Failed to add once schedule with start time " + $this.OnceDateTime.DateTime + " and random delay " + $this.OnceDateTime.RandomDelay + " with error " + $_.Exception.Message + "."),"Error")
                     }
                 }
-                # Determine AtReboot is true
+                # Determine if AtLogon is false and AtReboot is true
                 If ($this.AtLogon -eq $false -And $this.AtReboot -eq $true) {
-                    # AtLogon is false and AtReboot is true; create a boot trigger and it to the list of triggers
+                    # AtLogon is false and AtReboot is true; create a boot trigger and add it to Triggers
                     $Triggers.Add((New-ScheduledTaskTrigger -AtStartup))
                 }
-                # Set scheduled task parameters for Register-ScheduledTask with User parameter
+                # Set Register-ScheduledTask parameters, including User
                 $scheduledTaskParameters = @{
                     TaskName = $this.Name
                     User     = $this.User
@@ -611,11 +612,11 @@ Class OZOTask {
                     Trigger  = $Triggers
                     Settings = (New-ScheduledTaskSettingsSet @settingsParameters)
                 }
-            # ElseIf determine if AtLogon is true and all of Scheduled, Once, and AtReboot are false
+            # ElseIf determine if AtLogon is true and Scheduled, Once and AtReboot are false
             } ElseIf ($this.AtLogon -eq $true -And $this.Scheduled -eq $false -And $this.Once -eq $false -And $this.AtReboot -eq $false) {
-                # AtLogon is true, Scheduled is false, and AtReboot is false; create a logon trigger and a it to the list of triggers
+                # AtLogon is the only trigger; create a logon trigger and add it to Triggers
                 $Triggers.Add((New-ScheduledTaskTrigger -AtLogOn))
-                # Set scheduled task parameters for Register-ScheduledTask without User parameter
+                # Set Register-ScheduledTask parameters, without User
                 $scheduledTaskParameters = @{
                     TaskName = $this.Name
                     Action   = (New-ScheduledTaskAction @actionParameters)
@@ -623,72 +624,73 @@ Class OZOTask {
                     Settings = (New-ScheduledTaskSettingsSet @settingsParameters)
                 }
             }
-            # Determine if DeleteExpiredTaskAfter is set; Task Scheduler requires every trigger to have an EndBoundary or registration fails with a missing EndBoundary error
+            # Determine if DeleteExpiredTaskAfter is set
             If ($settingsParameters.ContainsKey("DeleteExpiredTaskAfter") -eq $true) {
+                # DeleteExpiredTaskAfter is set; iterate over Triggers, since registration fails unless every trigger has an EndBoundary
                 ForEach ($Trigger in $Triggers) {
                     # Determine if the trigger does not already have an EndBoundary
                     If ([String]::IsNullOrEmpty($Trigger.EndBoundary) -eq $true) {
-                        # EndBoundary is not set; set it far in the future so the task remains valid without altering its intended schedule
+                        # EndBoundary is not set; set it 99 years ahead so the schedule is unchanged
                         $Trigger.EndBoundary = (Get-Date).AddYears(99).ToString("yyyy-MM-ddTHH:mm:ss")
                     }
                 }
             }
-            # Determine that at least one trigger is defined
+            # Determine if at least one trigger is defined
             If ($Triggers.Count -gt 0) {
                 # At least one trigger is defined; try to register the task
                 Try {
                     Register-ScheduledTask @scheduledTaskParameters -ErrorAction Stop
                     # Success
                 } Catch {
-                    # Failure
+                    # Failure; log an error
                     $this.ozoLogger.Write(("Failed to register the " + $this.Name + " task with error " + $_ + "."),"Error")
                 }
             } Else {
-                # Task exists or no triggers defined
+                # No triggers are defined; log an error
                 $this.ozoLogger.Write("No triggers were defined.","Error")
             }
         }
     }
     # METHODS: EnableTask method
     [Void] EnableTask() {
-        # Determine if task exists
+        # Determine if the task exists
         If ($this.Exists() -eq $true) {
             # Task exists; try to enable it
             Try {
                 Enable-ScheduledTask -TaskName $this.Name -ErrorAction Stop
                 # Success
             } Catch {
-                # Failure
+                # Failure; log an error
                 $this.ozoLogger.Write(("Failed to enable the " + $this.Name + " task with error " + $_ + "."),"Error")
             }
         }
     }
     # METHODS: DisableTask method
     [Void] DisableTask() {
-        # Detemrine if the task exists
+        # Determine if the task exists
         If ($this.Exists() -eq $true) {
-            # Task exists; try to disable
+            # Task exists; try to disable it
             Try {
                 Disable-ScheduledTask -TaskName $this.Name -ErrorAction Stop
                 # Success
             } Catch {
-                # Failure
+                # Failure; log an error
                 $this.ozoLogger.Write(("Failed to disable the " + $this.Name + " task with error " + $_ + "."), "Error")
             }
         }
     }
     # METHODS: RemoveTask method
     [Void] RemoveTask() {
-        # Detemrine if the task exists
+        # Determine if the task exists
         If ($this.Exists() -eq $true) {
-            # Task exists; call disable task to disable
+            # Task exists; call DisableTask to disable it
             $this.DisableTask()
-            # Try to unregister
+            # Try to unregister the task
             Try {
                 Unregister-ScheduledTask -TaskName $this.Name -Confirm:$false -ErrorAction Stop
                 # Success
             } Catch {
-                # Failure
+                # Failure; log an error
                 $this.ozoLogger.Write(("Failed to remove the " + $this.Name + " task with error " + $_ + "."), "Error")
             }
         }
@@ -697,29 +699,29 @@ Class OZOTask {
     [Void] UpdateTask() {
         # Call RemoveTask to disable and remove the task
         $this.RemoveTask()
-        # Detemine if the task does not exist
+        # Determine if the task does not exist
         If ($this.Exists() -eq $false) {
-            # Call AddTask to add the task
+            # Task does not exist; call AddTask to add it
             $this.AddTask()
         }
     }
 }
-# OZOScheduledTask class
+# OZOJsonTask class
 Class OZOJsonTask {
     # PROPERTIES: Hidden PSCustomObjects
     Hidden [PSCustomObject] $Json      = $null
     Hidden [PSCustomObject] $ozoLogger = $null
-    # PROPERTIES: PSCustomObjects
+    # PROPERTIES: OZOTasks
     [OZOTask] $Task = $null
     # METHODS: Constructor method
     OZOJsonTask([String]$JsonFile,[String]$JsonString) {
-        # Create an OZOLogger object
+        # Create a logger object
         $this.ozoLogger = (New-OZOLogger)
-        # Determine if the configuration and environment validate
+        # Determine if the configuration validates
         If ($this.ValidateConfiguration($JsonFile,$JsonString) -eq $true) {
-            # Determine if JSON is not null
+            # Configuration validates; determine if JSON is not null
             If ($null -ne $this.Json) {
-                # Instantiate an OZOTask object for this Task
+                # JSON is not null; instantiate an OZOTask object with User set to SYSTEM
                 $this.Task = [OZOTask]::new(
                     $this.Json.Name,
                     $this.Json.Script,
@@ -738,40 +740,48 @@ Class OZOJsonTask {
             }
         }
     }
-    # METHODS: Configuration validation method
+    # METHODS: ValidateConfiguration method
     Hidden [Boolean] ValidateConfiguration($JsonFile,$JsonString) {
         # Control variable
         [Boolean] $Return = $true
         # Determine if both JsonFile and JsonString are provided
         If ([String]::IsNullOrEmpty($JsonFile) -eq $false -And [String]::IsNullOrEmpty($JsonString) -eq $false) {
-            # Both JsonFile and JsonString are provided; log error and return false
+            # Both are provided; log an error and return false
             $this.ozoLogger.Write("Specify either JsonFile or JsonString, not both.", "Error")
+            # Return
             return $false
         }
-        # Determine if both JsonFile and JsonString are not provided
+        # Determine if neither JsonFile nor JsonString is provided
         If ([String]::IsNullOrEmpty($JsonFile) -eq $true -And [String]::IsNullOrEmpty($JsonString) -eq $true) {
+            # Neither is provided; log an error and return false
             $this.ozoLogger.Write("Either JsonFile or JsonString is required.", "Error")
+            # Return
             return $false
         }
         # Try to get the JSON content from the provided file or string
         Try {
             # Determine if JsonFile is not null or empty
             If ([String]::IsNullOrEmpty($JsonFile) -eq $false) {
+                # JsonFile is provided; read and convert it
                 $this.Json = (Get-Content -Path $JsonFile -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop)
-            # Elseif determine if JsonString is not null or empty
+            # ElseIf determine if JsonString is not null or empty
             } ElseIf ([String]::IsNullOrEmpty($JsonString) -eq $false) {
+                # JsonString is provided; convert it
                 $this.Json = ($JsonString | ConvertFrom-Json -ErrorAction Stop)
             }
             # Success
         } Catch {
-            # Failure
+            # Failure; log an error, clear Json and return false
             $this.ozoLogger.Write(("Failed to import JSON."), "Error")
             $this.Json = $null
+            # Return
             return $false
         }
         # Determine if JSON is null
         If ($null -eq $this.Json) {
+            # JSON is null; log an error and return false
             $this.ozoLogger.Write("JSON content is null or empty.", "Error")
+            # Return
             return $false
         }
         # Return
@@ -783,31 +793,43 @@ Class OZOJsonTask {
 Function Disable-OZOScheduledTask {
     <#
         .SYNOPSIS
-        See description.
+        Disables a scheduled task.
         .DESCRIPTION
-        Disables a task, if found.
+        The Disable-OZOScheduledTask function disables a Windows scheduled task by name, so that its triggers no longer start it. If no task with that name exists, the function makes no change.
         .PARAMETER TaskName
-        The name of the task to disable.
+        Specifies the name of the scheduled task to disable.
         .PARAMETER PassThru
-        Return the disabled task.
+        Returns an OZOTask object that represents the disabled task. By default, this function doesn't generate any output.
+        .PARAMETER WhatIf
+        Shows what would happen if the function runs. The function doesn't run.
+        .PARAMETER Confirm
+        Prompts you for confirmation before running the function.
         .EXAMPLE
-        Disable-OZOScheduledTask -TaskName "Update OZO PowerShell Module"
+        Disable-OZOScheduledTask -TaskName "Example Scheduled Task"
+        This command disables the task named Example Scheduled Task.
+        .INPUTS
+        None
+        .OUTPUTS
+        None. By default, this function returns no output.
+        .OUTPUTS
+        OZOTask. When you use the PassThru parameter, this function returns an OZOTask object.
         .LINK
-        https://github.com/onezeroone-dev/OZOTaskScheduler-PowerShell-Repository/blob/main/Documentation/Disable-OZOScheduledTask.md
+        https://github.com/onezeroone-dev/OZOTaskScheduler-PowerShell-Module/blob/main/Documentation/Disable-OZOScheduledTask.md
         .NOTES
         This function requires Administrator privileges.
     #>
     # Parameters
     [CmdLetBinding(SupportsShouldProcess=$true)] Param (
-        [Parameter(Mandatory=$true,HelpMessage="The task to disable")][String]$TaskName,
-        [Parameter(Mandatory=$false,HelpMessage="Return the disabled task")][Switch]$PassThru
+        [Parameter(Mandatory=$true,HelpMessage="Specifies the name of the scheduled task to disable.")][String]$TaskName,
+        [Parameter(Mandatory=$false,HelpMessage="Returns an OZOTask object that represents the disabled task. By default, this function doesn't generate any output.")][Switch]$PassThru
     )
     # Get the task
     [PSCustomObject] $ozoGetScheduledTask = (Get-OZOScheduledTask -TaskName $TaskName)
     # Determine if the task is not null
     If ($null -ne $ozoGetScheduledTask) {
-        # Task is not null; call DisableTask to disable the task
+        # Task is not null; determine if ShouldProcess confirms disabling it
         If ($PSCmdlet.ShouldProcess($TaskName, "Disable scheduled task")) {
+            # ShouldProcess confirms; call DisableTask to disable the task
             $ozoGetScheduledTask.DisableTask()
             # Determine if PassThru is set
             If ($PassThru.IsPresent -eq $true) {
@@ -821,31 +843,43 @@ Function Disable-OZOScheduledTask {
 Function Enable-OZOScheduledTask {
     <#
         .SYNOPSIS
-        See description.
+        Enables a scheduled task.
         .DESCRIPTION
-        Enable a task, if found.
+        The Enable-OZOScheduledTask function enables a Windows scheduled task by name, so that its triggers start it again. If no task with that name exists, the function makes no change.
         .PARAMETER TaskName
-        The name of the task to enable.
+        Specifies the name of the scheduled task to enable.
         .PARAMETER PassThru
-        Return the enabled task.
+        Returns an OZOTask object that represents the enabled task. By default, this function doesn't generate any output.
+        .PARAMETER WhatIf
+        Shows what would happen if the function runs. The function doesn't run.
+        .PARAMETER Confirm
+        Prompts you for confirmation before running the function.
         .EXAMPLE
-        Enable-OZOScheduledTask -TaskName "Update OZO PowerShell Module"
+        Enable-OZOScheduledTask -TaskName "Example Scheduled Task"
+        This command enables the task named Example Scheduled Task.
+        .INPUTS
+        None
+        .OUTPUTS
+        None. By default, this function returns no output.
+        .OUTPUTS
+        OZOTask. When you use the PassThru parameter, this function returns an OZOTask object.
         .LINK
-        https://github.com/onezeroone-dev/OZOTaskScheduler-PowerShell-Repository/blob/main/Documentation/Enable-OZOScheduledTask.md
+        https://github.com/onezeroone-dev/OZOTaskScheduler-PowerShell-Module/blob/main/Documentation/Enable-OZOScheduledTask.md
         .NOTES
         This function requires Administrator privileges.
     #>
     # Parameters
     [CmdLetBinding(SupportsShouldProcess=$true)] Param (
-        [Parameter(Mandatory=$true,HelpMessage="The task to enable")][String] $TaskName,
-        [Parameter(Mandatory=$false,HelpMessage="Return the enabled task")][Switch]$PassThru
+        [Parameter(Mandatory=$true,HelpMessage="Specifies the name of the scheduled task to enable.")][String] $TaskName,
+        [Parameter(Mandatory=$false,HelpMessage="Returns an OZOTask object that represents the enabled task. By default, this function doesn't generate any output.")][Switch]$PassThru
     )
     # Get the task
     [PSCustomObject] $ozoGetScheduledTask = (Get-OZOScheduledTask -TaskName $TaskName)
     # Determine if the task is not null
     If ($null -ne $ozoGetScheduledTask) {
-        # Task is not null; call EnableTask to enable the task
+        # Task is not null; determine if ShouldProcess confirms enabling it
         If ($PSCmdlet.ShouldProcess($TaskName, "Enable scheduled task")) {
+            # ShouldProcess confirms; call EnableTask to enable the task
             $ozoGetScheduledTask.EnableTask()
             # Determine if PassThru is set
             If ($PassThru.IsPresent -eq $true) {
@@ -859,36 +893,45 @@ Function Enable-OZOScheduledTask {
 Function Export-OZOScheduledTask {
     <#
         .SYNOPSIS
-        See description.
+        Exports a scheduled task to a JSON definition file.
         .DESCRIPTION
-        Exports a task to JSON, if found.
+        The Export-OZOScheduledTask function writes the definition of a scheduled task to a JSON file, in the format that New-OZOScheduledTask and Set-OZOScheduledTask accept.
         .PARAMETER OutFile
-        The path for the output JSON file.
+        Specifies the path of the JSON file to write. An existing file is overwritten.
         .PARAMETER TaskName
-        The name of the task to export.
+        Specifies the name of the scheduled task to export.
+        .PARAMETER WhatIf
+        Shows what would happen if the function runs. The function doesn't run.
+        .PARAMETER Confirm
+        Prompts you for confirmation before running the function.
         .EXAMPLE
-        Export-OZOScheduledTask -TaskName "Update OZO PowerShell Module"
+        Export-OZOScheduledTask -TaskName "Example Scheduled Task" -OutFile "C:\Temp\Example-Scheduled-Task.json"
+        This command writes the definition of the task named Example Scheduled Task to C:\Temp\Example-Scheduled-Task.json.
+        .INPUTS
+        None
+        .OUTPUTS
+        None. This function writes a file and returns no output.
         .LINK
-        https://github.com/onezeroone-dev/OZOTaskScheduler-PowerShell-Repository/blob/main/Documentation/Export-OZOScheduledTask.md
+        https://github.com/onezeroone-dev/OZOTaskScheduler-PowerShell-Module/blob/main/Documentation/Export-OZOScheduledTask.md
         .NOTES
         This function requires Administrator privileges.
     #>
     # Parameters
     [CmdLetBinding(SupportsShouldProcess=$true)] Param (
-        [Parameter(Mandatory=$true,HelpMessage="The path for the output JSON file")][String]$OutFile,
-        [Parameter(Mandatory=$true,HelpMessage="The task to export")][String]$TaskName
+        [Parameter(Mandatory=$true,HelpMessage="Specifies the path of the JSON file to write. An existing file is overwritten.")][String]$OutFile,
+        [Parameter(Mandatory=$true,HelpMessage="Specifies the name of the scheduled task to export.")][String]$TaskName
     )
     # Get the task
     [PSCustomObject] $ozoGetScheduledTask = (Get-OZOScheduledTask -TaskName $TaskName)
     # Determine if the task is not null
     If ($null -ne $ozoGetScheduledTask) {
-        # Task is not null
+        # Task is not null; determine if ShouldProcess confirms exporting it
         If ($PSCmdlet.ShouldProcess($TaskName, "Remove scheduled task")) {
-            #Get the OneDateTime
+            # ShouldProcess confirms; get the OnceDateTime
             [PSCustomObject] $OnceDateTime = @{DateTime=$ozoGetScheduledTask.OnceDateTime.DateTime;RandomDelay=$ozoGetScheduledTask.OnceDateTime.RandomDelay}
             # Get the Schedules
             [System.Collections.Generic.List[PSCustomObject]] $Schedules = @($ozoGetScheduledTask.OZOSchedules | Select-Object -Property WeekDay,StartTime,RandomDelay)
-            # Get the task details
+            # Build the task definition
             [PSCustomObject] $Task = [PSCustomObject]@{
                 Name = $ozoGetScheduledTask.Name
                 Script = $ozoGetScheduledTask.Script
@@ -912,21 +955,26 @@ Function Export-OZOScheduledTask {
 Function Get-OZOScheduledTask {
     <#
         .SYNOPSIS
-        See description.
+        Gets an object that represents a scheduled task.
         .DESCRIPTION
-        Get an object representing an existing task, if found.
+        The Get-OZOScheduledTask function returns an OZOTask object that represents the named scheduled task, populated from Task Scheduler. If no task with that name exists, the object has only its Name property set; use its Exists() method to check.
         .PARAMETER TaskName
-        The name of the task to get.
+        Specifies the name of the scheduled task to get.
         .EXAMPLE
-        $ozoGetScheduledTask = (Get-OZOScheduledTask -TaskName "Update OZO PowerShell Module")
+        $Task = Get-OZOScheduledTask -TaskName "Example Scheduled Task"
+        This command gets an OZOTask object for the task named Example Scheduled Task and stores it in the $Task variable.
+        .INPUTS
+        None
+        .OUTPUTS
+        OZOTask
         .LINK
-        https://github.com/onezeroone-dev/OZOTaskScheduler-PowerShell-Repository/blob/main/Documentation/Get-OZOScheduledTask.md
+        https://github.com/onezeroone-dev/OZOTaskScheduler-PowerShell-Module/blob/main/Documentation/Get-OZOScheduledTask.md
         .NOTES
         This function requires Administrator privileges.
     #>
     # Parameters
     [CmdLetBinding()] Param (
-        [Parameter(Mandatory=$true,HelpMessage="The task to get")][String] $TaskName
+        [Parameter(Mandatory=$true,HelpMessage="Specifies the name of the scheduled task to get.")][String] $TaskName
     )
     # Return an OZOTask object
     $PSCmdlet.WriteObject(([OZOTask]::New($TaskName)))
@@ -935,35 +983,49 @@ Function Get-OZOScheduledTask {
 Function New-OZOScheduledTask {
     <#
         .SYNOPSIS
-        See description.
+        Creates a scheduled task from a JSON definition.
         .DESCRIPTION
-        Creates a scheduled task. Uses powershell.exe to run .ps1 scripts and cmd.exe to run everything else.
+        The New-OZOScheduledTask function creates a Windows scheduled task from a JSON definition, supplied as a file or as a compressed JSON string. It runs .ps1 scripts with powershell.exe and all other files with cmd.exe. If a task with the same name already exists, the function makes no change.
         .PARAMETER JsonFile
-        A JSON file that defines a task to schedule.
+        Specifies the path to a JSON file that defines the task.
         .PARAMETER JsonString
-        A compressed JSON string that defines a task to schedule.
+        Specifies a compressed JSON string that defines the task.
         .PARAMETER PassThru
-        Return the created task.
+        Returns an OZOTask object that represents the created task. By default, this function doesn't generate any output.
+        .PARAMETER WhatIf
+        Shows what would happen if the function runs. The function doesn't run.
+        .PARAMETER Confirm
+        Prompts you for confirmation before running the function.
         .EXAMPLE
         New-OZOScheduledTask -JsonFile "C:\Temp\OZOTaskScheduler-ScheduledTask-Example.json"
+        This command creates the task defined in C:\Temp\OZOTaskScheduler-ScheduledTask-Example.json.
         .EXAMPLE
         New-OZOScheduledTask -JsonString '{"Name":"Example Scheduled Task","Script":"C:\\Temp\\OZOTaskScheduler-ScheduledTask-Example.ps1","Parameters":"","Directory":"C:\\Temp","Disabled":true,"Settings":{"AllowDemandStart":true,"AllowHardTerminate":true,"AllowStartOnRemoteAppSession":true,"Compatibility":"Win8","DeleteExpiredTaskAfter":"PT0S","DisallowStartIfOnBatteries":false,"DontStopIfGoingOnBatteries":true,"ExecutionTimeLimit":"PT0S","Hidden":false,"IdleSettings":{"StopOnIdleEnd":false,"RestartOnIdle":false},"MultipleInstances":"IgnoreNew","Priority":"Normal","RunOnlyIfNetworkAvailable":false,"WakeToRun":false},"AtLogon":false,"AtReboot":true,"Once":true,"OnceDateTime":{"DateTime":"2099-12-31T09:00:00","RandomDelay":0},"Scheduled":true,"Schedules":[{"WeekDay":"Monday","StartTime":"8:00 AM","RandomDelay":0},{"WeekDay":"Wednesday","StartTime":"8:00 AM","RandomDelay":0},{"WeekDay":"Friday","StartTime":"8:00 AM","RandomDelay":0}]}'
+        This command creates the task defined in a compressed JSON string.
+        .INPUTS
+        None
+        .OUTPUTS
+        None. By default, this function returns no output.
+        .OUTPUTS
+        OZOTask. When you use the PassThru parameter, this function returns an OZOTask object.
         .LINK
-        https://github.com/onezeroone-dev/OZOTaskScheduler-PowerShell-Repository/blob/main/Documentation/New-OZOScheduledTask.md
+        https://github.com/onezeroone-dev/OZOTaskScheduler-PowerShell-Module/blob/main/Documentation/New-OZOScheduledTask.md
         .NOTES
         This function requires Administrator privileges.
     #>
+    # Parameters
     [CmdLetBinding(SupportsShouldProcess=$true)]Param (
-        [Parameter(Mandatory=$true,HelpMessage="A JSON file that defines a task to schedule",ParameterSetName="JsonFile")][String]$JsonFile,
-        [Parameter(Mandatory=$true,HelpMessage="A compressed JSON string that defines a task to schedule",ParameterSetName="JsonString")][String]$JsonString,
-        [Parameter(Mandatory=$false,HelpMessage="Return the created task")][Switch]$PassThru
+        [Parameter(Mandatory=$true,HelpMessage="Specifies the path to a JSON file that defines the task.",ParameterSetName="JsonFile")][String]$JsonFile,
+        [Parameter(Mandatory=$true,HelpMessage="Specifies a compressed JSON string that defines the task.",ParameterSetName="JsonString")][String]$JsonString,
+        [Parameter(Mandatory=$false,HelpMessage="Returns an OZOTask object that represents the created task. By default, this function doesn't generate any output.")][Switch]$PassThru
     )
     # Instantiate an OZOJsonTask object
     [PSCustomObject] $ozoJsonTask = ([OZOJsonTask]::new($JsonFile,$JsonString))
     # Determine if the task does not exist and validates
     If ($null -ne $ozoJsonTask -And $null -ne $ozoJsonTask.Task -And $ozoJsonTask.Task.Exists() -eq $false -And $ozoJsonTask.Task.Validates() -eq $true) {
-        # Task does not exiust and validates; add it
+        # Task does not exist and validates; determine if ShouldProcess confirms creating it
         If ($PSCmdlet.ShouldProcess($ozoJsonTask.Task.Name, "Create scheduled task")) {
+            # ShouldProcess confirms; call AddTask to create the task
             $ozoJsonTask.Task.AddTask()
             # Determine if PassThru is set
             If ($PassThru.IsPresent -eq $true) {
@@ -977,30 +1039,41 @@ Function New-OZOScheduledTask {
 Function Remove-OZOScheduledTask {
     <#
         .SYNOPSIS
-        See description.
+        Disables and removes a scheduled task.
         .DESCRIPTION
-        Disables and removes a scheduled task, if found.
+        The Remove-OZOScheduledTask function disables a scheduled task and then unregisters it. It asks for confirmation by default. If no task with that name exists, the function makes no change.
         .PARAMETER TaskName
-        The name of the task to remove.
+        Specifies the name of the scheduled task to remove.
+        .PARAMETER WhatIf
+        Shows what would happen if the function runs. The function doesn't run.
         .PARAMETER Confirm
-        Prompts for confirmation before removing the task. Use "-Confirm:$false" to remove the task without prompting.
+        Prompts you for confirmation before running the function. This function prompts by default; use -Confirm:$false to remove the task without prompting.
         .EXAMPLE
-        Remove-OZOScheduledTask -TaskName "Update OZO PowerShell Module"
+        Remove-OZOScheduledTask -TaskName "Example Scheduled Task"
+        This command asks for confirmation, then disables and removes the task named Example Scheduled Task.
+        .EXAMPLE
+        Remove-OZOScheduledTask -TaskName "Example Scheduled Task" -Confirm:$false
+        This command disables and removes the task without asking for confirmation.
+        .INPUTS
+        None
+        .OUTPUTS
+        None
         .LINK
-        https://github.com/onezeroone-dev/OZOTaskScheduler-PowerShell-Repository/blob/main/Documentation/Remove-OZOScheduledTask.md
+        https://github.com/onezeroone-dev/OZOTaskScheduler-PowerShell-Module/blob/main/Documentation/Remove-OZOScheduledTask.md
         .NOTES
         This function requires Administrator privileges.
     #>
     # Parameters
     [CmdLetBinding(SupportsShouldProcess=$true,ConfirmImpact="High")]Param (
-        [Parameter(Mandatory=$true,HelpMessage="The name of the task to remove")][String]$TaskName
+        [Parameter(Mandatory=$true,HelpMessage="Specifies the name of the scheduled task to remove.")][String]$TaskName
     )
     # Get the task
     [PSCustomObject] $ozoGetScheduledTask = (Get-OZOScheduledTask -TaskName $TaskName)
     # Determine if the task is not null
     If ($null -ne $ozoGetScheduledTask) {
-        # Task is not null; call RemoveTask to disable and remove the task
+        # Task is not null; determine if ShouldProcess confirms removing it
         If ($PSCmdlet.ShouldProcess($TaskName, "Remove scheduled task")) {
+            # ShouldProcess confirms; call RemoveTask to disable and remove the task
             $ozoGetScheduledTask.RemoveTask()
         }
     }
@@ -1009,35 +1082,49 @@ Function Remove-OZOScheduledTask {
 Function Set-OZOScheduledTask {
     <#
         .SYNOPSIS
-        See description.
+        Replaces a scheduled task with a new JSON definition.
         .DESCRIPTION
-        Updates a scheduled task. Uses PowerShell to run .ps1 scripts and CMD to run everything else.
+        The Set-OZOScheduledTask function removes an existing scheduled task and registers it again from a JSON definition, supplied as a file or as a compressed JSON string. It runs .ps1 scripts with powershell.exe and all other files with cmd.exe. If no task with that name exists, the function makes no change.
         .PARAMETER JsonFile
-        A JSON file that defines a task to schedule
+        Specifies the path to a JSON file that defines the task.
         .PARAMETER JsonString
-        A compressed JSON string that defines a task to schedule
+        Specifies a compressed JSON string that defines the task.
         .PARAMETER PassThru
-        Return the updated task.
+        Returns an OZOTask object that represents the updated task. By default, this function doesn't generate any output.
+        .PARAMETER WhatIf
+        Shows what would happen if the function runs. The function doesn't run.
+        .PARAMETER Confirm
+        Prompts you for confirmation before running the function.
         .EXAMPLE
         Set-OZOScheduledTask -JsonFile "C:\Temp\OZOTaskScheduler-ScheduledTask-Example.json"
+        This command replaces the task named in C:\Temp\OZOTaskScheduler-ScheduledTask-Example.json with the definition in that file.
         .EXAMPLE
         Set-OZOScheduledTask -JsonString '{"Name":"Example Scheduled Task","Script":"C:\\Temp\\OZOTaskScheduler-ScheduledTask-Example.ps1","Parameters":"","Directory":"C:\\Temp","Disabled":true,"Settings":{"AllowDemandStart":true,"AllowHardTerminate":true,"AllowStartOnRemoteAppSession":true,"Compatibility":"Win8","DeleteExpiredTaskAfter":"PT0S","DisallowStartIfOnBatteries":false,"DontStopIfGoingOnBatteries":true,"ExecutionTimeLimit":"PT0S","Hidden":false,"IdleSettings":{"StopOnIdleEnd":false,"RestartOnIdle":false},"MultipleInstances":"IgnoreNew","Priority":"Normal","RunOnlyIfNetworkAvailable":false,"WakeToRun":false},"AtLogon":false,"AtReboot":true,"Once":true,"OnceDateTime":{"DateTime":"2099-12-31T09:00:00","RandomDelay":0},"Scheduled":true,"Schedules":[{"WeekDay":"Monday","StartTime":"8:00 AM","RandomDelay":0},{"WeekDay":"Wednesday","StartTime":"8:00 AM","RandomDelay":0},{"WeekDay":"Friday","StartTime":"8:00 AM","RandomDelay":0}]}'
+        This command replaces the task named in a compressed JSON string with the definition in that string.
+        .INPUTS
+        None
+        .OUTPUTS
+        None. By default, this function returns no output.
+        .OUTPUTS
+        OZOTask. When you use the PassThru parameter, this function returns an OZOTask object.
         .LINK
-        https://github.com/onezeroone-dev/OZOTaskScheduler-PowerShell-Repository/blob/main/Documentation/Set-OZOScheduledTask.md
+        https://github.com/onezeroone-dev/OZOTaskScheduler-PowerShell-Module/blob/main/Documentation/Set-OZOScheduledTask.md
         .NOTES
         This function requires Administrator privileges.
     #>
+    # Parameters
     [CmdLetBinding(SupportsShouldProcess=$true)]Param (
-        [Parameter(Mandatory=$true,HelpMessage="A JSON file that defines a task to schedule",ParameterSetName="JsonFile")][String]$JsonFile,
-        [Parameter(Mandatory=$true,HelpMessage="A compressed JSON string that defines a task to schedule",ParameterSetName="JsonString")][String]$JsonString,
-        [Parameter(Mandatory=$false,HelpMessage="Return the updated task")][Switch]$PassThru
+        [Parameter(Mandatory=$true,HelpMessage="Specifies the path to a JSON file that defines the task.",ParameterSetName="JsonFile")][String]$JsonFile,
+        [Parameter(Mandatory=$true,HelpMessage="Specifies a compressed JSON string that defines the task.",ParameterSetName="JsonString")][String]$JsonString,
+        [Parameter(Mandatory=$false,HelpMessage="Returns an OZOTask object that represents the updated task. By default, this function doesn't generate any output.")][Switch]$PassThru
     )
     # Instantiate an OZOJsonTask object
     [PSCustomObject] $ozoJsonTask = ([OZOJsonTask]::new($JsonFile,$JsonString))
     # Determine if the task exists and validates
     If ($null -ne $ozoJsonTask -And $null -ne $ozoJsonTask.Task -And $ozoJsonTask.Task.Exists() -eq $true -And $ozoJsonTask.Task.Validates() -eq $true) {
-        # Task exists and validates; update it
+        # Task exists and validates; determine if ShouldProcess confirms updating it
         If ($PSCmdlet.ShouldProcess($ozoJsonTask.Task.Name, "Update scheduled task")) {
+            # ShouldProcess confirms; call UpdateTask to remove and re-add the task
             $ozoJsonTask.Task.UpdateTask()
             # Determine if PassThru is set
             If ($PassThru.IsPresent -eq $true) {
@@ -1048,6 +1135,7 @@ Function Set-OZOScheduledTask {
     }
 }
 
+# Export the public functions
 Export-ModuleMember -Function `
     Disable-OZOScheduledTask,
     Enable-OZOScheduledTask,
