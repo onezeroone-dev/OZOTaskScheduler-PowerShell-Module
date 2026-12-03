@@ -686,7 +686,7 @@ Class OZOTask {
         } ElseIf ($this.AtLogon -eq $true -And $this.Scheduled -eq $false -And $this.Once -eq $false -And $this.AtReboot -eq $false) {
             # AtLogon is the only trigger; create a logon trigger and add it to Triggers
             $Triggers.Add((New-ScheduledTaskTrigger -AtLogOn))
-            # Set Register-ScheduledTask parameters with the Users group as the principal, so the task runs as whichever user logs on, without elevation; the group is given by its well-known SID, which works in every Windows language
+            # Set Register-ScheduledTask parameters with the Users group as principal, so the task runs unelevated as whichever user logs on; the well-known SID works in every Windows language
             $ScheduledTaskParameters = @{
                 TaskName  = $this.Name
                 Action    = (New-ScheduledTaskAction @actionParameters)
@@ -1130,16 +1130,17 @@ Function Export-OZOScheduledTask {
         [System.Management.Automation.ErrorRecord] $WriteError = $ozoGetScheduledTask.WriteJsonFile($PSCmdlet.GetUnresolvedProviderPathFromPSPath($OutFile), $Json)
         # Determine if the file was written
         If ($null -eq $WriteError) {
-            # Success; report the result
+            # File was written; report the result
             Write-Verbose -Message ("Exported the task '" + $TaskName + "' to '" + $OutFile + "'.")
         } Else {
-            # Failure; report it
+            # File was not written; report the failure
             Write-Verbose -Message ("Failed to export the task '" + $TaskName + "' to '" + $OutFile + "'. The error follows.")
             # Try to log the failure through OZOLogger, like the module's other failures
             Try {
                 $ozoGetScheduledTask.ozoLogger.Write(("Failed to write the " + $TaskName + " task to " + $OutFile + " with error " + $WriteError.Exception.Message + "."),"Error")
+                # Success
             } Catch {
-                # OZOLogger's own error was terminating, which happens when $ErrorActionPreference is Stop; continue, so the write error below is the one the caller sees
+                # Failure; OZOLogger's error is terminating when $ErrorActionPreference is Stop, so note it and continue to the write error the caller sees
                 Write-Verbose -Message ("OZOLogger reported the failure as a terminating error: " + $_.Exception.Message)
             }
             # Write the original error as an ordinary error, so -ErrorAction, -ErrorVariable and try/catch with -ErrorAction Stop work as before
@@ -1214,7 +1215,7 @@ Function New-OZOScheduledTask {
         .LINK
         https://github.com/onezeroone-dev/OZOTaskScheduler-PowerShell-Module/blob/main/Documentation/New-OZOScheduledTask.md
         .NOTES
-        This function requires Administrator privileges. The task name in the definition is matched literally. If a task with that name already exists in any Task Scheduler folder, the function makes no change. New tasks are created in the root folder. Errors and warnings are written through OZOLogger; use -Verbose to see why the function made no change or failed. A task with only an AtLogon trigger runs as the user who logs on, without elevated privileges: it's registered for the built-in Users group (S-1-5-32-545). Tasks with Scheduled, Once or AtReboot triggers run as SYSTEM.
+        This function requires Administrator privileges. The task name in the definition is matched literally. If a task with that name already exists in any Task Scheduler folder, the function makes no change. New tasks are created in the root folder. Errors and warnings are written through OZOLogger; use -Verbose to see why the function made no change or failed. Tasks with Scheduled, Once or AtReboot triggers run as SYSTEM. A task with only an AtLogon trigger is registered for the built-in Users group (S-1-5-32-545), so it runs as whichever user logs on, without elevated privileges.
     #>
     # Parameters
     [CmdletBinding(SupportsShouldProcess=$true)]Param (
@@ -1335,7 +1336,7 @@ Function Set-OZOScheduledTask {
         .LINK
         https://github.com/onezeroone-dev/OZOTaskScheduler-PowerShell-Module/blob/main/Documentation/Set-OZOScheduledTask.md
         .NOTES
-        This function requires Administrator privileges. The task name in the definition is matched literally, and the task can be in any Task Scheduler folder. If tasks with that name exist in more than one folder, the function logs an error and makes no change. Errors and warnings are written through OZOLogger; use -Verbose to see why the function made no change or failed. A task with only an AtLogon trigger runs as the user who logs on, without elevated privileges: it's registered for the built-in Users group (S-1-5-32-545). Tasks with Scheduled, Once or AtReboot triggers run as SYSTEM.
+        This function requires Administrator privileges. The task name in the definition is matched literally, and the task can be in any Task Scheduler folder. If tasks with that name exist in more than one folder, the function logs an error and makes no change. Errors and warnings are written through OZOLogger; use -Verbose to see why the function made no change or failed. Tasks with Scheduled, Once or AtReboot triggers run as SYSTEM. A task with only an AtLogon trigger is registered for the built-in Users group (S-1-5-32-545), so it runs as whichever user logs on, without elevated privileges; a task created by an earlier version of the module keeps its old account until this function replaces it.
     #>
     # Parameters
     [CmdletBinding(SupportsShouldProcess=$true)]Param (
