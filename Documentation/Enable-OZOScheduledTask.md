@@ -1,26 +1,198 @@
 # Enable-OZOScheduledTask
-This function is part of the [OZOTaskScheduler PowerShell Module](../README.md).
 
-## Description
-Enables a task, if found.
+Module: [OZOTaskScheduler](../README.md)
+
+Enables a scheduled task.
 
 ## Syntax
-```
+
+### Default (Default)
+
+```Syntax
 Enable-OZOScheduledTask
-    -TaskName <String>
+    [-TaskName] <String>
     [-PassThru]
+    [-WhatIf]
+    [-Confirm]
+    [<CommonParameters>]
 ```
+
+## Description
+
+The `Enable-OZOScheduledTask` function enables a Windows scheduled task by name, so that its triggers start it again. If no task with that name exists, the function makes no change.
+
+## Examples
+
+### Example 1: Enable a scheduled task
+
+```powershell
+Enable-OZOScheduledTask -TaskName "Example Scheduled Task"
+```
+
+This command enables the task named `Example Scheduled Task`.
+
+### Example 2: Enable a task and confirm the result
+
+```powershell
+$Task = Enable-OZOScheduledTask -TaskName "Example Scheduled Task" -PassThru
+$Task.Disabled
+```
+
+```Output
+False
+```
+
+The `PassThru` parameter returns an `OZOTask` object for the task. Its `Disabled` property is `False` once the task is enabled.
+
+### Example 3: Show what would happen without enabling the task
+
+```powershell
+Enable-OZOScheduledTask -TaskName "Example Scheduled Task" -WhatIf
+```
+
+```Output
+What if: Performing the operation "Enable scheduled task" on target "Example Scheduled Task".
+```
+
+The `WhatIf` parameter shows the change that the function would make, without making it.
 
 ## Parameters
-|Parameter|Description|
-|---------|-----------|
-|`TaskName`|The name of the task to enable.|
-|`PassThru`|Return the enabled task.|
 
-## Example
-```powershell
-Enable-OZOScheduledTask -TaskName "Update OZO PowerShell Module"
-```
+### -Confirm
+
+Prompts you for confirmation before running the function.
+
+#### Parameter properties
+
+| | |
+|---|---|
+| Type: | SwitchParameter |
+| Default value: | False |
+| Supports wildcards: | False |
+| DontShow: | False |
+| Aliases: | cf |
+
+#### Parameter sets
+
+(All)
+
+| | |
+|---|---|
+| Position: | Named |
+| Mandatory: | False |
+| Value from pipeline: | False |
+| Value from pipeline by property name: | False |
+| Value from remaining arguments: | False |
+
+### -PassThru
+
+Returns an `OZOTask` object that represents the enabled task. By default, this function doesn't generate any output.
+
+#### Parameter properties
+
+| | |
+|---|---|
+| Type: | SwitchParameter |
+| Default value: | False |
+| Supports wildcards: | False |
+| DontShow: | False |
+
+#### Parameter sets
+
+(All)
+
+| | |
+|---|---|
+| Position: | Named |
+| Mandatory: | False |
+| Value from pipeline: | False |
+| Value from pipeline by property name: | False |
+| Value from remaining arguments: | False |
+
+### -TaskName
+
+Specifies the name of the scheduled task to enable.
+
+#### Parameter properties
+
+| | |
+|---|---|
+| Type: | String |
+| Default value: | None |
+| Supports wildcards: | False |
+| DontShow: | False |
+
+#### Parameter sets
+
+(All)
+
+| | |
+|---|---|
+| Position: | 0 |
+| Mandatory: | True |
+| Value from pipeline: | False |
+| Value from pipeline by property name: | False |
+| Value from remaining arguments: | False |
+
+### -WhatIf
+
+Shows what would happen if the function runs. The function doesn't run.
+
+#### Parameter properties
+
+| | |
+|---|---|
+| Type: | SwitchParameter |
+| Default value: | False |
+| Supports wildcards: | False |
+| DontShow: | False |
+| Aliases: | wi |
+
+#### Parameter sets
+
+(All)
+
+| | |
+|---|---|
+| Position: | Named |
+| Mandatory: | False |
+| Value from pipeline: | False |
+| Value from pipeline by property name: | False |
+| Value from remaining arguments: | False |
+
+### CommonParameters
+
+This function supports the common parameters: -Debug, -ErrorAction, -ErrorVariable, -InformationAction, -InformationVariable, -OutBuffer, -OutVariable, -PipelineVariable, -Verbose, -WarningAction, and -WarningVariable. For more information, see [about_CommonParameters](https://learn.microsoft.com/powershell/module/microsoft.powershell.core/about/about_commonparameters).
+
+## Inputs
+
+### None
+
+You can't pipe objects to this function.
+
+## Outputs
+
+### None
+
+By default, this function returns no output.
+
+### OZOTask
+
+When you use the `PassThru` parameter, this function returns an [OZOTask](OZOTask.md) object.
 
 ## Notes
-This function requires _Administrator_ privileges.
+
+- This function requires Administrator privileges. The module itself can be imported only in an elevated session.
+- Errors and warnings are written through OZOLogger, not to the PowerShell error stream, so `-ErrorAction` and `try`/`catch` don't see them. See [Logging](../README.md#logging).
+
+### Known issues
+
+The following are bugs, not intended behaviour. Do not rely on them; they may change in a future version.
+
+- If no task with the specified name exists and you use `PassThru`, the function returns an `OZOTask` object with only its `Name` property set, and reports no error.
+
+## Related Links
+
+- [Disable-OZOScheduledTask](Disable-OZOScheduledTask.md)
+- [Get-OZOScheduledTask](Get-OZOScheduledTask.md)
+- [Enable-ScheduledTask](https://learn.microsoft.com/powershell/module/scheduledtasks/enable-scheduledtask)

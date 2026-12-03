@@ -1,26 +1,159 @@
 # Remove-OZOScheduledTask
-This function is part of the [OZOTaskScheduler PowerShell Module](../README.md).
 
-## Description
-Removes a task, if found.
+Module: [OZOTaskScheduler](../README.md)
 
-## Prerequisites
-This script requires _Administrator_ privileges.
+Disables and removes a scheduled task.
 
 ## Syntax
-```
+
+### Default (Default)
+
+```Syntax
 Remove-OZOScheduledTask
-    -TaskName <String>
+    [-TaskName] <String>
+    [-WhatIf]
     [-Confirm]
+    [<CommonParameters>]
 ```
+
+## Description
+
+The `Remove-OZOScheduledTask` function disables a scheduled task and then unregisters it. It asks for confirmation by default. If no task with that name exists, the function makes no change.
+
+## Examples
+
+### Example 1: Remove a scheduled task
+
+```powershell
+Remove-OZOScheduledTask -TaskName "Example Scheduled Task"
+```
+
+This command asks for confirmation, then disables and removes the task named `Example Scheduled Task`.
+
+### Example 2: Remove a task without confirmation
+
+```powershell
+Remove-OZOScheduledTask -TaskName "Example Scheduled Task" -Confirm:$false
+```
+
+This command disables and removes the task without asking for confirmation. Use this form in scripts that run unattended.
+
+### Example 3: Show what would happen without removing the task
+
+```powershell
+Remove-OZOScheduledTask -TaskName "Example Scheduled Task" -WhatIf
+```
+
+```Output
+What if: Performing the operation "Remove scheduled task" on target "Example Scheduled Task".
+```
+
+The `WhatIf` parameter shows the change that the function would make, without making it.
 
 ## Parameters
-|Parameter|Description|
-|---------|-----------|
-|`TaskName`|The name of the task to remove.|
-|`Confirm`|Prompts for confirmation before removing the task. Use `-Confirm:$false` to remove the task without prompting.|
 
-## Example
-```powershell
-Remove-OZOScheduledTask -TaskName "Update OZO PowerShell Module"
-```
+### -Confirm
+
+Prompts you for confirmation before running the function. This function prompts by default; use `-Confirm:$false` to remove the task without prompting.
+
+#### Parameter properties
+
+| | |
+|---|---|
+| Type: | SwitchParameter |
+| Default value: | False |
+| Supports wildcards: | False |
+| DontShow: | False |
+| Aliases: | cf |
+
+#### Parameter sets
+
+(All)
+
+| | |
+|---|---|
+| Position: | Named |
+| Mandatory: | False |
+| Value from pipeline: | False |
+| Value from pipeline by property name: | False |
+| Value from remaining arguments: | False |
+
+### -TaskName
+
+Specifies the name of the scheduled task to remove.
+
+#### Parameter properties
+
+| | |
+|---|---|
+| Type: | String |
+| Default value: | None |
+| Supports wildcards: | False |
+| DontShow: | False |
+
+#### Parameter sets
+
+(All)
+
+| | |
+|---|---|
+| Position: | 0 |
+| Mandatory: | True |
+| Value from pipeline: | False |
+| Value from pipeline by property name: | False |
+| Value from remaining arguments: | False |
+
+### -WhatIf
+
+Shows what would happen if the function runs. The function doesn't run.
+
+#### Parameter properties
+
+| | |
+|---|---|
+| Type: | SwitchParameter |
+| Default value: | False |
+| Supports wildcards: | False |
+| DontShow: | False |
+| Aliases: | wi |
+
+#### Parameter sets
+
+(All)
+
+| | |
+|---|---|
+| Position: | Named |
+| Mandatory: | False |
+| Value from pipeline: | False |
+| Value from pipeline by property name: | False |
+| Value from remaining arguments: | False |
+
+### CommonParameters
+
+This function supports the common parameters: -Debug, -ErrorAction, -ErrorVariable, -InformationAction, -InformationVariable, -OutBuffer, -OutVariable, -PipelineVariable, -Verbose, -WarningAction, and -WarningVariable. For more information, see [about_CommonParameters](https://learn.microsoft.com/powershell/module/microsoft.powershell.core/about/about_commonparameters).
+
+## Inputs
+
+### None
+
+You can't pipe objects to this function.
+
+## Outputs
+
+### None
+
+This function returns no output.
+
+## Notes
+
+- This function requires Administrator privileges. The module itself can be imported only in an elevated session.
+- Errors and warnings are written through OZOLogger, not to the PowerShell error stream, so `-ErrorAction` and `try`/`catch` don't see them. See [Logging](../README.md#logging).
+- The function has a `ConfirmImpact` of `High`, so it prompts unless `-Confirm:$false` is used or `$ConfirmPreference` is set to `None`.
+
+## Related Links
+
+- [New-OZOScheduledTask](New-OZOScheduledTask.md)
+- [Disable-OZOScheduledTask](Disable-OZOScheduledTask.md)
+- [Get-OZOScheduledTask](Get-OZOScheduledTask.md)
+- [Unregister-ScheduledTask](https://learn.microsoft.com/powershell/module/scheduledtasks/unregister-scheduledtask)

@@ -1,26 +1,188 @@
 # Export-OZOScheduledTask
-This function is part of the [OZOTaskScheduler PowerShell Module](../README.md).
 
-## Description
-Exports a task to JSON, if found.
+Module: [OZOTaskScheduler](../README.md)
+
+Exports a scheduled task to a JSON definition file.
 
 ## Syntax
-```
+
+### Default (Default)
+
+```Syntax
 Export-OZOScheduledTask
-    -OutFile  <String>
-    -TaskName <String>
+    [-OutFile] <String>
+    [-TaskName] <String>
+    [-WhatIf]
+    [-Confirm]
+    [<CommonParameters>]
 ```
+
+## Description
+
+The `Export-OZOScheduledTask` function writes the definition of a scheduled task to a JSON file, in the format that `New-OZOScheduledTask` and `Set-OZOScheduledTask` accept.
+
+Use it to copy a task to another computer, or to keep a task that was created by hand in version control.
+
+## Examples
+
+### Example 1: Export a task to a file
+
+```powershell
+Export-OZOScheduledTask -TaskName "Example Scheduled Task" -OutFile "C:\Temp\Example-Scheduled-Task.json"
+```
+
+This command writes the definition of the task named `Example Scheduled Task` to `C:\Temp\Example-Scheduled-Task.json`.
+
+### Example 2: Copy a task to another computer
+
+```powershell
+# On the source computer
+Export-OZOScheduledTask -TaskName "Example Scheduled Task" -OutFile "C:\Temp\Example-Scheduled-Task.json"
+# On the destination computer, after copying the JSON file and the script it runs
+New-OZOScheduledTask -JsonFile "C:\Temp\Example-Scheduled-Task.json"
+```
+
+The first command exports the task. After the JSON file and the script it names are copied to the same paths on the other computer, the second command creates the same task there.
 
 ## Parameters
-|Parameter|Description|
-|---------|-----------|
-|`OutFile`|The path for the output JSON file.|
-|`TaskName`|The name of the task to export.|
 
-## Example
-```powershell
-Export-OZOScheduledTask -OutFile "C:\Temp\update-ozo-powershell-module-task.json" -TaskName "Update OZO PowerShell Module"
-```
+### -Confirm
+
+Prompts you for confirmation before running the function.
+
+#### Parameter properties
+
+| | |
+|---|---|
+| Type: | SwitchParameter |
+| Default value: | False |
+| Supports wildcards: | False |
+| DontShow: | False |
+| Aliases: | cf |
+
+#### Parameter sets
+
+(All)
+
+| | |
+|---|---|
+| Position: | Named |
+| Mandatory: | False |
+| Value from pipeline: | False |
+| Value from pipeline by property name: | False |
+| Value from remaining arguments: | False |
+
+### -OutFile
+
+Specifies the path of the JSON file to write. An existing file is overwritten.
+
+#### Parameter properties
+
+| | |
+|---|---|
+| Type: | String |
+| Default value: | None |
+| Supports wildcards: | False |
+| DontShow: | False |
+
+#### Parameter sets
+
+(All)
+
+| | |
+|---|---|
+| Position: | 0 |
+| Mandatory: | True |
+| Value from pipeline: | False |
+| Value from pipeline by property name: | False |
+| Value from remaining arguments: | False |
+
+### -TaskName
+
+Specifies the name of the scheduled task to export.
+
+#### Parameter properties
+
+| | |
+|---|---|
+| Type: | String |
+| Default value: | None |
+| Supports wildcards: | False |
+| DontShow: | False |
+
+#### Parameter sets
+
+(All)
+
+| | |
+|---|---|
+| Position: | 1 |
+| Mandatory: | True |
+| Value from pipeline: | False |
+| Value from pipeline by property name: | False |
+| Value from remaining arguments: | False |
+
+### -WhatIf
+
+Shows what would happen if the function runs. The function doesn't run.
+
+#### Parameter properties
+
+| | |
+|---|---|
+| Type: | SwitchParameter |
+| Default value: | False |
+| Supports wildcards: | False |
+| DontShow: | False |
+| Aliases: | wi |
+
+#### Parameter sets
+
+(All)
+
+| | |
+|---|---|
+| Position: | Named |
+| Mandatory: | False |
+| Value from pipeline: | False |
+| Value from pipeline by property name: | False |
+| Value from remaining arguments: | False |
+
+### CommonParameters
+
+This function supports the common parameters: -Debug, -ErrorAction, -ErrorVariable, -InformationAction, -InformationVariable, -OutBuffer, -OutVariable, -PipelineVariable, -Verbose, -WarningAction, and -WarningVariable. For more information, see [about_CommonParameters](https://learn.microsoft.com/powershell/module/microsoft.powershell.core/about/about_commonparameters).
+
+## Inputs
+
+### None
+
+You can't pipe objects to this function.
+
+## Outputs
+
+### None
+
+This function writes a file and returns no output.
 
 ## Notes
-This function requires _Administrator_ privileges.
+
+- This function requires Administrator privileges. The module itself can be imported only in an elevated session.
+- Errors and warnings are written through OZOLogger, not to the PowerShell error stream, so `-ErrorAction` and `try`/`catch` don't see them. See [Logging](../README.md#logging).
+- The file contains every key described in [about_OZOTaskDefinition](about_OZOTaskDefinition.md) except the account; a task created from the file runs as SYSTEM unless it has only an `AtLogon` trigger.
+- In Windows PowerShell 5.1, the file is written as UTF-16 with a byte order mark; `New-OZOScheduledTask` and `Set-OZOScheduledTask` read it without conversion.
+
+### Known issues
+
+The following are bugs, not intended behaviour. Do not rely on them; they may change in a future version.
+
+- If no task with the specified name exists, the function still writes a file, with null values, and reports no error.
+- `-WhatIf` describes the operation as "Remove scheduled task". It doesn't remove anything; the message is wrong.
+- After a task's `OnceDateTime` has passed, a file exported from it can't be used while `Once` is `true`, because a date in the past fails validation.
+
+## Related Links
+
+- [Get-OZOScheduledTask](Get-OZOScheduledTask.md)
+- [New-OZOScheduledTask](New-OZOScheduledTask.md)
+- [Set-OZOScheduledTask](Set-OZOScheduledTask.md)
+- [about_OZOTaskDefinition](about_OZOTaskDefinition.md)
+- [Export-ScheduledTask](https://learn.microsoft.com/powershell/module/scheduledtasks/export-scheduledtask)

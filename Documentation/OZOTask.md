@@ -1,110 +1,98 @@
-## OZOTask
-This class is part of the [OZOTaskScheduler PowerShell Module](../README.md).
+# OZOTask class
 
-## Description
-Internal class that represents and manages a Windows scheduled task. This class validates task configuration, determines whether a task already exists, and performs common lifecycle operations such as creating, enabling, disabling, updating, and removing the task.
+Module: [OZOTaskScheduler](../README.md)
 
-## Important Note
-This is an **internal class** used by the module's public functions. It is not intended for direct use by module consumers.
+Represents a Windows scheduled task and manages its lifecycle.
+
+## Definition
+
+```powershell
+class OZOTask
+```
+
+`Get-OZOScheduledTask`, and the `PassThru` parameter of `Disable-OZOScheduledTask`, `Enable-OZOScheduledTask`, `New-OZOScheduledTask` and `Set-OZOScheduledTask`, return `OZOTask` objects. `Import-Module` doesn't make PowerShell classes available to the caller; to create an `OZOTask` directly, load the module with `using module OZOTaskScheduler`.
+
+## Examples
+
+### Example 1: List the weekly schedules of a task
+
+```powershell
+$Task = Get-OZOScheduledTask -TaskName "Example Scheduled Task"
+$Task.OZOSchedules | Format-Table -Property WeekDay, StartTime, RandomDelay
+```
+
+This example gets the task and lists one row for each weekday it's scheduled on.
+
+### Example 2: Check whether a task exists
+
+```powershell
+(Get-OZOScheduledTask -TaskName "Example Scheduled Task").Exists()
+```
+
+`Get-OZOScheduledTask` returns an object even when no task with that name exists. The `Exists()` method returns `True` only if the task is registered.
+
+## Remarks
+
+- When you create an `OZOTask` by name, the constructor reads the registered task, if there is one, into the object's properties. Only the first action, and weekly, one-time, startup and logon triggers, are read; other trigger types are skipped with a warning. `User` isn't read yet.
+- `Validates()` checks the definition and also fills gaps in it: it sets `Directory` to the script's folder when it's empty, applies the default `Settings` when `Settings` is null, replaces an unknown `Compatibility` with `Win8`, and clears an unsupported `MultipleInstances`.
+- `AddTask()` runs `.ps1` scripts with `powershell.exe` and all other files with `cmd.exe`. Tasks with `Scheduled`, `Once` or `AtReboot` triggers run as `User`. A task with only an `AtLogon` trigger is registered without a user. When `AtLogon` is combined with `Scheduled` or `Once`, the logon trigger isn't created.
+- `RemoveTask()` and `UpdateTask()` don't ask for confirmation; `Remove-OZOScheduledTask` does.
+- Errors and warnings are written through OZOLogger, not to the PowerShell error stream.
 
 ## Constructors
 
-**Minimal Constructor**
-```
-OZOTask($Name:String)
-```
-Creates a new instance for an existing task lookup or a task that will be managed by name.
-- `$Name`: The name of the task
-
-**Full Constructor**
-```
-OZOTask($Name:String, $Script:String, $Parameters:String, $Directory:String, $Disabled:Boolean, $Settings:PSCustomObject, $User:String, $AtLogon:Boolean, $AtReboot:Boolean, $Once:Boolean, $OnceDateTime:PSCustomObject, $Scheduled:Boolean, $Schedules:System.Collections.Generic.List[System.Collections.IEnumerable])
-```
-Creates a new instance for task creation or update operations.
-- `$Name`: The name of the task
-- `$Script`: The absolute path to the script or executable to run
-- `$Parameters`: Optional parameters to pass to the script or program
-- `$Directory`: The working directory for the task
-- `$Disabled`: Indicates whether the task should be disabled when created
-- `$Settings`: The task settings dictionary. See [Set-OZOScheduledTask](Set-OZOScheduledTask.md) for the full schema
-- `$User`: The account that the task should run as
-- `$AtLogon`: Indicates whether the task should run at logon
-- `$AtReboot`: Indicates whether the task should run at startup/reboot
-- `$Once`: Indicates whether the task has a one-time date/time trigger
-- `$OnceDateTime`: The one-time date/time trigger definition
-- `$Scheduled`: Indicates whether the task uses scheduled triggers
-- `$Schedules`: The JSON schedule definitions to convert into `OZOSchedule` objects
+| Name | Description |
+|------|-------------|
+| `OZOTask(String)` | Creates an object for the named task and, if the task exists, populates it from Task Scheduler. |
+| `OZOTask(String, String, String, String, Boolean, PSCustomObject, String, Boolean, Boolean, Boolean, PSCustomObject, Boolean, List[PSCustomObject])` | Creates an object from a full definition. The arguments are, in order: `Name`, `Script`, `Parameters`, `Directory`, `Disabled`, `Settings`, `User`, `AtLogon`, `AtReboot`, `Once`, `OnceDateTime`, `Scheduled` and `Schedules`. Each `Schedules` entry becomes an `OZOSchedule`; `OnceDateTime` becomes an `OZOOnceDateTime` when `Once` is true. |
 
 ## Properties
-Public properties:
-- `$Disabled`: Boolean indicating whether the task is disabled
-- `$Scheduled`: Boolean indicating whether the task has scheduled triggers
-- `$Once`: Boolean indicating whether the task has a one-time trigger
-- `$AtReboot`: Boolean indicating whether the task runs at startup
-- `$AtLogon`: Boolean indicating whether the task runs at logon
-- `$OnceDateTime`: One-time trigger configuration
-- `$Settings`: Task Scheduler settings
-- `$OZOSchedules`: A list of converted `OZOSchedule` objects associated with the task
-- `$Name`: Name of the task
-- `$Script`: Path to the script or binary to run
-- `$Parameters`: Parameters passed to the task action
-- `$Directory`: Working directory for the task action
-- `$User`: Account associated with the task
-- `$Compatibilities`: Compatibility validation
-- `$MultipleInstancesValues`: `MultipleInstances` validation
 
-Hidden properties:
-- `$ozoLogger`: An OZOLogger object
+| Name | Type | Description |
+|------|------|-------------|
+| `AtLogon` | Boolean | True if the task runs when a user logs on. |
+| `AtReboot` | Boolean | True if the task runs when the computer starts. |
+| `Compatibilities` | List[String] | The allowed values for `Settings.Compatibility`: At, V1, Vista, Win7 and Win8. |
+| `Directory` | String | The working directory of the task's action. |
+| `Disabled` | Boolean | True if the task is disabled. |
+| `MultipleInstancesValues` | List[String] | The allowed values for `Settings.MultipleInstances`: IgnoreNew, Parallel and Queue. |
+| `Name` | String | The name of the task. |
+| `Once` | Boolean | True if the task has a one-time trigger. |
+| `OnceDateTime` | [OZOOnceDateTime](OZOOnceDateTime.md) | The one-time trigger, or null when `Once` is false. |
+| `OZOSchedules` | List[[OZOSchedule](OZOSchedule.md)] | The weekly triggers, one per weekday. |
+| `Parameters` | String | The arguments passed to the script. |
+| `Scheduled` | Boolean | True if the task has weekly triggers. |
+| `Script` | String | The full path of the script or program that the task runs. |
+| `Settings` | PSCustomObject | The Task Scheduler settings. See [Settings](about_OZOTaskDefinition.md#settings). |
+| `User` | String | The account that tasks with `Scheduled`, `Once` or `AtReboot` triggers run as. Tasks created from JSON use `SYSTEM`. |
+| `ozoLogger` | PSCustomObject | (Hidden) The logger used to write errors and warnings. |
 
 ## Methods
-- **Validates()**
-  Validates the task definition. Checks the task name, script path, directory, compatibility, and schedule configuration.
-  - Returns: `Boolean` - `$true` if valid, `$false` otherwise
 
-- **Exists()**
-  Determines whether the task already exists in Windows Task Scheduler.
-  - Returns: `Boolean` - `$true` if the task exists, `$false` otherwise
+| Name | Description |
+|------|-------------|
+| `AddTask()` | Registers the task if it doesn't exist and `Validates()` returns True. Returns nothing. |
+| `DisableTask()` | Disables the task if it exists. |
+| `EnableTask()` | Enables the task if it exists. |
+| `Exists()` | Returns True if a task with this name is registered. |
+| `GetExistingTask()` | (Hidden) Populates the properties from the registered task. |
+| `GetPriorityValue()` | (Hidden) Returns `Settings.Priority` as an Int32 from 0 to 10. `Normal`, a missing value and an unrecognized value all become 7. |
+| `GetSettingsParameters()` | (Hidden) Returns a Hashtable of parameters for `New-ScheduledTaskSettingsSet`. |
+| `RemoveTask()` | Disables and unregisters the task if it exists, without prompting. |
+| `UpdateTask()` | Calls `RemoveTask()` and then `AddTask()`. |
+| `Validates()` | Returns True if the definition can be registered. Also fills defaults; see Remarks. |
 
-- **GetExistingTask()**
-  Hidden method used to populate task metadata from an existing Windows scheduled task.
-  - Returns: `Void`
+## Known issues
 
-- **GetPriorityValue()**
-  Hidden method that resolves `Settings.Priority` to a supported integer (0-10), accepting the friendly value `Normal` and defaulting to `7` for missing or invalid values.
-  - Returns: `Int32`
+The following are bugs, not intended behaviour. Do not rely on them; they may change in a future version.
 
-- **GetSettingsParameters()**
-  Hidden method that translates the `Settings` dictionary into the parameters used to build the task's `New-ScheduledTaskSettingsSet` object.
-  - Returns: `Hashtable`
+- When `AtLogon` and `AtReboot` are both true, `AddTask()` creates neither a logon trigger nor a startup trigger.
+- `UpdateTask()` removes the task before registering the new definition. If registration fails, the original task is gone.
 
-- **AddTask()**
-  Creates the scheduled task using the configured weekly, one-time, startup, or logon triggers and execution action. When `.ps1` files are used, the module invokes `powershell.exe`; otherwise, it uses `cmd.exe`. `AtLogon` is ignored when `Scheduled`, `Once`, or `AtReboot` is enabled.
-  - Returns: `Void`
+## Related Links
 
-- **EnableTask()**
-  Enables the scheduled task if it exists.
-  - Returns: `Void`
-
-- **DisableTask()**
-  Disables the scheduled task if it exists.
-  - Returns: `Void`
-
-- **RemoveTask()**
-  Disables and removes the scheduled task if it exists.
-  - Returns: `Void`
-
-- **UpdateTask()**
-  Removes the existing task and recreates it based on the current configuration.
-  - Returns: `Void`
-
-## How It Works
-1. The constructor initializes the task metadata and logger
-2. `Validates()` confirms the task definition is usable
-3. `AddTask()` creates the task in Windows Task Scheduler
-4. `EnableTask()`, `DisableTask()`, `RemoveTask()`, and `UpdateTask()` manage the task lifecycle
-
-## See Also
-- [New-OZOScheduledTask](New-OZOScheduledTask.md)
-- [Set-OZOScheduledTask](Set-OZOScheduledTask.md)
-- [OZOJsonTask](OZOJsonTask.md)
+- [Get-OZOScheduledTask](Get-OZOScheduledTask.md)
 - [OZOSchedule](OZOSchedule.md)
+- [OZOOnceDateTime](OZOOnceDateTime.md)
+- [OZOJsonTask](OZOJsonTask.md)
+- [about_OZOTaskDefinition](about_OZOTaskDefinition.md)

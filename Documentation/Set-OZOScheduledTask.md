@@ -1,49 +1,242 @@
 # Set-OZOScheduledTask
-This function is part of the [OZOTaskScheduler PowerShell Module](../README.md).
 
-## Description
-Updates an existing scheduled task. The module uses `powershell.exe` to run `.ps1` scripts and `cmd.exe` to run other executable files. Tasks may run at logon for the logged-in user with the `AtLogon` setting, or may run as the _SYSTEM_ account with `Scheduled`, `Once`, and `AtReboot` triggers. `Once` creates a single date/time trigger from `OnceDateTime`. `AtLogon` is ignored when `Scheduled`, `Once`, or `AtReboot` is enabled.
+Module: [OZOTaskScheduler](../README.md)
 
-If the task already exists, it will be removed and recreated.
-
-> **Note:** Tasks created with `Scheduled`, `Once`, or `AtReboot` always run as the _SYSTEM_ account; there is currently no JSON option to specify a different account. If a task needs to run as a different user, create or update it with this module first, then change the task's principal (and supply credentials) directly in Task Scheduler or with `Set-ScheduledTask -User -Password`.
-
-## Prerequisites
-This script requires _Administrator_ privileges.
+Replaces a scheduled task with a new JSON definition.
 
 ## Syntax
-This function supports two parameter sets: one for tasks defined in a JSON file and one for tasks defined as a compressed JSON string.
 
-```
+### JsonFile
+
+```Syntax
 Set-OZOScheduledTask
-    -JsonFile <string>
+    -JsonFile <String>
     [-PassThru]
+    [-WhatIf]
+    [-Confirm]
+    [<CommonParameters>]
+```
 
+### JsonString
+
+```Syntax
 Set-OZOScheduledTask
     -JsonString <String>
     [-PassThru]
+    [-WhatIf]
+    [-Confirm]
+    [<CommonParameters>]
 ```
 
-## Parameters
-|Parameter|Description|
-|---------|-----------|
-|`JsonFile`|The path to a JSON file that defines the task configuration.|
-|`JsonString`|A compressed JSON string that defines the task configuration. See _Generating a Compressed JSON String_, below.|
-|`PassThru`|Return the updated task.|
+## Description
 
-## JSON Definition
-See [README.md](..\README.md).
+The `Set-OZOScheduledTask` function removes an existing scheduled task and registers it again from a JSON definition, supplied as a file or as a compressed JSON string. It runs `.ps1` scripts with `powershell.exe` and all other files with `cmd.exe`. If no task with that name exists, the function makes no change; use `New-OZOScheduledTask` to create it.
+
+The task is matched by the `Name` key in the definition. The definition must pass validation before the existing task is removed. For every key in the definition, see [about_OZOTaskDefinition](about_OZOTaskDefinition.md).
 
 ## Examples
-### Example 1
+
+### Example 1: Update a task from a JSON file
+
 ```powershell
 Set-OZOScheduledTask -JsonFile "C:\Temp\OZOTaskScheduler-ScheduledTask-Example.json"
 ```
-### Example 2
+
+This command replaces the task named in the file with the definition in that file.
+
+### Example 2: Update a task from a compressed JSON string
+
 ```powershell
 Set-OZOScheduledTask -JsonString '{"Name":"Example Scheduled Task","Script":"C:\\Temp\\OZOTaskScheduler-ScheduledTask-Example.ps1","Parameters":"","Directory":"C:\\Temp","Disabled":true,"Settings":{"AllowDemandStart":true,"AllowHardTerminate":true,"AllowStartOnRemoteAppSession":true,"Compatibility":"Win8","DeleteExpiredTaskAfter":"PT0S","DisallowStartIfOnBatteries":false,"DontStopIfGoingOnBatteries":true,"ExecutionTimeLimit":"PT0S","Hidden":false,"IdleSettings":{"StopOnIdleEnd":false,"RestartOnIdle":false},"MultipleInstances":"IgnoreNew","Priority":"Normal","RunOnlyIfNetworkAvailable":false,"WakeToRun":false},"AtLogon":false,"AtReboot":true,"Once":true,"OnceDateTime":{"DateTime":"2099-12-31T09:00:00","RandomDelay":0},"Scheduled":true,"Schedules":[{"WeekDay":"Monday","StartTime":"8:00 AM","RandomDelay":0},{"WeekDay":"Wednesday","StartTime":"8:00 AM","RandomDelay":0},{"WeekDay":"Friday","StartTime":"8:00 AM","RandomDelay":0}]}'
 ```
 
-## See Also
-* [`OZOTaskScheduler-ScheduledTask-Example.json`](OZOTaskScheduler-ScheduledTask-Example.json)
-* [`OZOTaskScheduler-AtLogonTask-Example.json`](OZOTaskScheduler-AtLogonTask-Example.json)
+This command replaces the task named in the string with the definition in that string.
+
+### Example 3: Update a task and confirm the result
+
+```powershell
+$Task = Set-OZOScheduledTask -JsonFile "C:\Temp\OZOTaskScheduler-ScheduledTask-Example.json" -PassThru
+$Task.Name
+```
+
+```Output
+Example Scheduled Task
+```
+
+The `PassThru` parameter returns an `OZOTask` object for the updated task.
+
+## Parameters
+
+### -Confirm
+
+Prompts you for confirmation before running the function.
+
+#### Parameter properties
+
+| | |
+|---|---|
+| Type: | SwitchParameter |
+| Default value: | False |
+| Supports wildcards: | False |
+| DontShow: | False |
+| Aliases: | cf |
+
+#### Parameter sets
+
+(All)
+
+| | |
+|---|---|
+| Position: | Named |
+| Mandatory: | False |
+| Value from pipeline: | False |
+| Value from pipeline by property name: | False |
+| Value from remaining arguments: | False |
+
+### -JsonFile
+
+Specifies the path to a JSON file that defines the task.
+
+For the keys that the file can contain, see [about_OZOTaskDefinition](about_OZOTaskDefinition.md).
+
+#### Parameter properties
+
+| | |
+|---|---|
+| Type: | String |
+| Default value: | None |
+| Supports wildcards: | False |
+| DontShow: | False |
+
+#### Parameter sets
+
+JsonFile
+
+| | |
+|---|---|
+| Position: | Named |
+| Mandatory: | True |
+| Value from pipeline: | False |
+| Value from pipeline by property name: | False |
+| Value from remaining arguments: | False |
+
+### -JsonString
+
+Specifies a compressed JSON string that defines the task.
+
+Enclose the string in single quotation marks. To create one from a file, see [Generating a compressed JSON string](about_OZOTaskDefinition.md#generating-a-compressed-json-string).
+
+#### Parameter properties
+
+| | |
+|---|---|
+| Type: | String |
+| Default value: | None |
+| Supports wildcards: | False |
+| DontShow: | False |
+
+#### Parameter sets
+
+JsonString
+
+| | |
+|---|---|
+| Position: | Named |
+| Mandatory: | True |
+| Value from pipeline: | False |
+| Value from pipeline by property name: | False |
+| Value from remaining arguments: | False |
+
+### -PassThru
+
+Returns an `OZOTask` object that represents the updated task. By default, this function doesn't generate any output.
+
+#### Parameter properties
+
+| | |
+|---|---|
+| Type: | SwitchParameter |
+| Default value: | False |
+| Supports wildcards: | False |
+| DontShow: | False |
+
+#### Parameter sets
+
+(All)
+
+| | |
+|---|---|
+| Position: | Named |
+| Mandatory: | False |
+| Value from pipeline: | False |
+| Value from pipeline by property name: | False |
+| Value from remaining arguments: | False |
+
+### -WhatIf
+
+Shows what would happen if the function runs. The function doesn't run.
+
+#### Parameter properties
+
+| | |
+|---|---|
+| Type: | SwitchParameter |
+| Default value: | False |
+| Supports wildcards: | False |
+| DontShow: | False |
+| Aliases: | wi |
+
+#### Parameter sets
+
+(All)
+
+| | |
+|---|---|
+| Position: | Named |
+| Mandatory: | False |
+| Value from pipeline: | False |
+| Value from pipeline by property name: | False |
+| Value from remaining arguments: | False |
+
+### CommonParameters
+
+This function supports the common parameters: -Debug, -ErrorAction, -ErrorVariable, -InformationAction, -InformationVariable, -OutBuffer, -OutVariable, -PipelineVariable, -Verbose, -WarningAction, and -WarningVariable. For more information, see [about_CommonParameters](https://learn.microsoft.com/powershell/module/microsoft.powershell.core/about/about_commonparameters).
+
+## Inputs
+
+### None
+
+You can't pipe objects to this function.
+
+## Outputs
+
+### None
+
+By default, this function returns no output.
+
+### OZOTask
+
+When you use the `PassThru` parameter, this function returns an [OZOTask](OZOTask.md) object.
+
+## Notes
+
+- This function requires Administrator privileges. The module itself can be imported only in an elevated session.
+- Errors and warnings are written through OZOLogger, not to the PowerShell error stream, so `-ErrorAction` and `try`/`catch` don't see them. See [Logging](../README.md#logging).
+- The task runs `.ps1` scripts as `powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy RemoteSigned -File "<Script>" <Parameters>`, and all other files as `cmd.exe /Q /C "<Script>" <Parameters>`.
+- Tasks with `Scheduled`, `Once` or `AtReboot` triggers always run as the SYSTEM account; there is currently no JSON option to choose a different account. To run a task as a different user, create it with this module first, then change its principal in Task Scheduler or with `Set-ScheduledTask`.
+
+### Known issues
+
+The following are bugs, not intended behaviour. Do not rely on them; they may change in a future version.
+
+- The existing task is removed before the new definition is registered. If registration then fails, the original task is gone.
+- If no task with the specified name exists, the function makes no change and logs nothing.
+- When a definition sets both `AtLogon` and `AtReboot`, neither a logon trigger nor a startup trigger is created. If those are the only two triggers, no task is created and the error "No triggers were defined." is logged.
+
+## Related Links
+
+- [New-OZOScheduledTask](New-OZOScheduledTask.md)
+- [Export-OZOScheduledTask](Export-OZOScheduledTask.md)
+- [OZOTask](OZOTask.md)
+- [about_OZOTaskDefinition](about_OZOTaskDefinition.md)
+- [Set-ScheduledTask](https://learn.microsoft.com/powershell/module/scheduledtasks/set-scheduledtask)

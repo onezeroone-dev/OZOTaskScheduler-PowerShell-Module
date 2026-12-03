@@ -1,0 +1,232 @@
+# about_OZOTaskDefinition
+
+Module: [OZOTaskScheduler](../README.md)
+
+## Short description
+
+Describes the JSON task definition that `New-OZOScheduledTask` and `Set-OZOScheduledTask` accept and that `Export-OZOScheduledTask` writes.
+
+## Long description
+
+An OZOTaskScheduler task is defined as a JSON object. The object names the task and the script it runs, sets its triggers, and holds its Task Scheduler settings. Pass the definition to `New-OZOScheduledTask` or `Set-OZOScheduledTask` as a file (`-JsonFile`) or as a compressed JSON string (`-JsonString`).
+
+Before a task is registered, the definition is validated. If validation fails, the reason is logged through OZOLogger and no task is created or changed. See [Logging](../README.md#logging).
+
+## Example definitions
+
+The following definition creates a task that runs on Monday, Wednesday and Friday at 8:00 AM, once on 31 December 2099, and at every startup. It's also available as [OZOTaskScheduler-ScheduledTask-Example.json](OZOTaskScheduler-ScheduledTask-Example.json).
+
+```json
+{
+    "Name":"Example Scheduled Task",
+    "Script":"C:\\Temp\\OZOTaskScheduler-ScheduledTask-Example.ps1",
+    "Parameters":"",
+    "Directory":"C:\\Temp",
+    "Disabled":true,
+    "Settings":{
+        "AllowDemandStart":true,
+        "AllowHardTerminate":true,
+        "AllowStartOnRemoteAppSession":true,
+        "Compatibility":"Win8",
+        "DeleteExpiredTaskAfter":"PT0S",
+        "DisallowStartIfOnBatteries":false,
+        "DontStopIfGoingOnBatteries":true,
+        "ExecutionTimeLimit":"PT0S",
+        "Hidden":false,
+        "IdleSettings":{
+            "StopOnIdleEnd":false,
+            "RestartOnIdle":false
+        },
+        "MultipleInstances":"IgnoreNew",
+        "Priority":"Normal",
+        "RunOnlyIfNetworkAvailable":false,
+        "WakeToRun":false
+    },
+    "AtLogon":false,
+    "AtReboot":true,
+    "Once":true,
+    "OnceDateTime":{
+        "DateTime":"2099-12-31T09:00:00",
+        "RandomDelay":0
+    },
+    "Scheduled":true,
+    "Schedules":[
+        {
+            "WeekDay":"Monday",
+            "StartTime":"8:00 AM",
+            "RandomDelay":0
+        },
+        {
+            "WeekDay":"Wednesday",
+            "StartTime":"8:00 AM",
+            "RandomDelay":0
+        },
+        {
+            "WeekDay":"Friday",
+            "StartTime":"8:00 AM",
+            "RandomDelay":0
+        }
+    ]
+}
+```
+
+The following definition creates a task that runs when a user logs on. It's also available as [OZOTaskScheduler-AtLogonTask-Example.json](OZOTaskScheduler-AtLogonTask-Example.json).
+
+```json
+{
+    "Name":"Example AtLogon Task",
+    "Script":"C:\\Temp\\OZOTaskScheduler-AtLogonTask-Example.ps1",
+    "Parameters":"",
+    "Directory":"C:\\Temp",
+    "Disabled":true,
+    "Settings":{
+        "AllowDemandStart":true,
+        "AllowHardTerminate":true,
+        "AllowStartOnRemoteAppSession":true,
+        "Compatibility":"Win8",
+        "DeleteExpiredTaskAfter":"PT0S",
+        "DisallowStartIfOnBatteries":false,
+        "DontStopIfGoingOnBatteries":true,
+        "ExecutionTimeLimit":"PT0S",
+        "Hidden":false,
+        "IdleSettings":{
+            "StopOnIdleEnd":false,
+            "RestartOnIdle":false
+        },
+        "MultipleInstances":"IgnoreNew",
+        "Priority":"Normal",
+        "RunOnlyIfNetworkAvailable":false,
+        "WakeToRun":false
+    },
+    "AtLogon":true,
+    "AtReboot":false,
+    "Once":false,
+    "OnceDateTime":{},
+    "Scheduled":false,
+    "Schedules":[]
+}
+```
+
+## Task keys
+
+| Key | Description |
+|-----|-------------|
+| `Name` | The name of the scheduled task. Required. |
+| `Script` | The full path of the script or program to run. Required; the file must exist when the task is created. `.ps1` scripts run with `powershell.exe`; all other files run with `cmd.exe`. |
+| `Parameters` | Arguments added after the script path. |
+| `Directory` | The working directory of the task. If it's empty or omitted, the folder that contains `Script` is used. |
+| `Disabled` | Whether the task is disabled when it's created. Allowed values are `true` and `false`. |
+| `Settings` | Task Scheduler settings. See [Settings](#settings). If omitted, the defaults in the "If Settings is omitted" column apply. |
+| `Scheduled` | Whether the task runs on the weekly schedules in `Schedules`. Allowed values are `true` and `false`. |
+| `Schedules` | The weekly schedules. Required when `Scheduled` is `true`. See [Schedules](#schedules). |
+| `Once` | Whether the task runs once, at the date and time in `OnceDateTime`. Allowed values are `true` and `false`. |
+| `OnceDateTime` | The one-time trigger. Required when `Once` is `true`; ignored when `Once` is `false`. See [OnceDateTime](#oncedatetime). |
+| `AtReboot` | Whether the task runs when the computer starts. Allowed values are `true` and `false`. |
+| `AtLogon` | Whether the task runs when a user logs on. Allowed values are `true` and `false`. See [Triggers](#triggers). |
+
+## Triggers
+
+At least one of `Scheduled`, `Once`, `AtReboot` and `AtLogon` must be `true`.
+
+- `Scheduled`, `Once` and `AtReboot` can be combined. Tasks with any of these triggers run as the SYSTEM account.
+- `AtLogon` is used only when `Scheduled`, `Once` and `AtReboot` are all `false`. When it's combined with `Scheduled` or `Once`, the logon trigger isn't created and a warning is logged.
+- A task with only an `AtLogon` trigger is registered without a user account. Which account it then runs as hasn't been verified yet, so check the task in Task Scheduler after creating it.
+
+Every task is created with Task Scheduler's "Run task as soon as possible after a scheduled start is missed" setting (`StartWhenAvailable`) turned on.
+
+## Settings
+
+`Settings` is an object that holds Task Scheduler settings. The defaults depend on whether `Settings` is omitted entirely, or present with some keys left out.
+
+| Key | Description | If Settings is omitted | If the key is omitted |
+|-----|-------------|------------------------|-----------------------|
+| `AllowDemandStart` | Whether the task can be started on demand, by hand or by another program. | `true` | `true` |
+| `AllowHardTerminate` | Whether the task can be stopped by ending its process. | `true` | `true` |
+| `AllowStartOnRemoteAppSession` | Whether the task can start from a Remote Desktop or RemoteApp session. | `true` | `true` |
+| `Compatibility` | The task compatibility level: `At`, `V1`, `Vista`, `Win7` or `Win8`. Any other value is replaced with `Win8`. | `Win8` | `Win8` |
+| `DeleteExpiredTaskAfter` | How long after the task expires Task Scheduler deletes it, as an ISO 8601 duration such as `P30D`. `PT0S`, or omitting the key, means the task is never deleted automatically. | Never deleted | Never deleted |
+| `DisallowStartIfOnBatteries` | Whether the task is prevented from starting while the computer runs on battery power. | `false` | `true` |
+| `DontStopIfGoingOnBatteries` | Whether a running task keeps running when the computer switches to battery power. | `true` | `false` |
+| `ExecutionTimeLimit` | The longest the task may run, as an ISO 8601 duration such as `PT72H`. `PT0S` means no limit. | `PT0S` | `PT72H` |
+| `Hidden` | Whether the task is hidden in the Task Scheduler window. | `false` | `false` |
+| `IdleSettings` | Idle settings. See [IdleSettings](#idlesettings). | See below | See below |
+| `MultipleInstances` | What happens when the task is started while it's already running: `IgnoreNew`, `Parallel` or `Queue`. Any other value is ignored with a warning. | `IgnoreNew` | `IgnoreNew` |
+| `Priority` | The process priority, from `0` (highest) to `10` (lowest), or `Normal`, which means `7`. Any other value is replaced with `7` and a warning is logged. | `7` | `7` |
+| `RunOnlyIfNetworkAvailable` | Whether the task runs only when a network connection is available. | `false` | `false` |
+| `WakeToRun` | Whether the computer wakes from sleep to run the task. | `false` | `false` |
+
+The "If the key is omitted" values are the defaults of `New-ScheduledTaskSettingsSet`, which the module uses to build the settings.
+
+## IdleSettings
+
+`IdleSettings` is an object inside `Settings`.
+
+| Key | Description | If Settings is omitted | If the key is omitted |
+|-----|-------------|------------------------|-----------------------|
+| `StopOnIdleEnd` | Whether the task stops if the computer stops being idle before the task finishes. | `false` | `true` |
+| `RestartOnIdle` | Whether a task stopped by `StopOnIdleEnd` starts again the next time the computer is idle. | `false` | `false` |
+
+## Schedules
+
+`Schedules` is a list of objects, one for each weekday the task runs on.
+
+```json
+[
+    {
+        "WeekDay":"Monday",
+        "StartTime":"8:00 AM",
+        "RandomDelay":0
+    }
+]
+```
+
+| Key | Description |
+|-----|-------------|
+| `WeekDay` | The day of the week: `Sunday`, `Monday`, `Tuesday`, `Wednesday`, `Thursday`, `Friday` or `Saturday`. |
+| `StartTime` | The time of day the task starts, as a value PowerShell can convert to a `DateTime`, such as `8:00 AM` or `20:00`. |
+| `RandomDelay` | The maximum number of seconds by which the start time is randomly delayed, from `0` to `3600`. |
+
+Invalid entries are skipped, as long as at least one entry is valid. If `Scheduled` is `true` and no entry is valid, validation fails.
+
+## OnceDateTime
+
+`OnceDateTime` is an object that defines the one-time trigger.
+
+```json
+{
+    "DateTime":"2099-12-31T09:00:00",
+    "RandomDelay":0
+}
+```
+
+| Key | Description |
+|-----|-------------|
+| `DateTime` | The date and time the task runs, as an ISO 8601 value. It must not be in the past. |
+| `RandomDelay` | The maximum number of seconds by which the start time is randomly delayed, from `0` to `3600`. |
+
+## Generating a compressed JSON string
+
+To pass a definition with `-JsonString`, convert it to a single line. [Convert-OZOJsonFileToString](https://github.com/onezeroone-dev/OZOStrings-PowerShell-Module/blob/main/Documentation/Convert-OZOJsonFileToString.md), from the OZOStrings module, does this for a file:
+
+```powershell
+Convert-OZOJsonFileToString -Path "C:\Temp\OZOTaskScheduler-ScheduledTask-Example.json"
+```
+
+```Output
+{"Name":"Example Scheduled Task","Script":"C:\\Temp\\OZOTaskScheduler-ScheduledTask-Example.ps1","Parameters":"","Directory":"C:\\Temp","Disabled":true,"Settings":{"AllowDemandStart":true,"AllowHardTerminate":true,"AllowStartOnRemoteAppSession":true,"Compatibility":"Win8","DeleteExpiredTaskAfter":"PT0S","DisallowStartIfOnBatteries":false,"DontStopIfGoingOnBatteries":true,"ExecutionTimeLimit":"PT0S","Hidden":false,"IdleSettings":{"StopOnIdleEnd":false,"RestartOnIdle":false},"MultipleInstances":"IgnoreNew","Priority":"Normal","RunOnlyIfNetworkAvailable":false,"WakeToRun":false},"AtLogon":false,"AtReboot":true,"Once":true,"OnceDateTime":{"DateTime":"2099-12-31T09:00:00","RandomDelay":0},"Scheduled":true,"Schedules":[{"WeekDay":"Monday","StartTime":"8:00 AM","RandomDelay":0},{"WeekDay":"Wednesday","StartTime":"8:00 AM","RandomDelay":0},{"WeekDay":"Friday","StartTime":"8:00 AM","RandomDelay":0}]}
+```
+
+Enclose the result in single quotation marks (`'`) when you pass it as the value of `-JsonString`.
+
+## Known issues
+
+The following are bugs, not intended behaviour. Do not rely on them; they may change in a future version.
+
+- When `AtLogon` and `AtReboot` are both `true`, neither a logon trigger nor a startup trigger is created. If those are the only two triggers, no task is created and the error "No triggers were defined." is logged.
+
+## See also
+
+- [New-OZOScheduledTask](New-OZOScheduledTask.md)
+- [Set-OZOScheduledTask](Set-OZOScheduledTask.md)
+- [Export-OZOScheduledTask](Export-OZOScheduledTask.md)
+- [OZOTask](OZOTask.md)
