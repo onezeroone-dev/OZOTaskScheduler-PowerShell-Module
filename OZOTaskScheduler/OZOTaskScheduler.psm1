@@ -579,117 +579,146 @@ Class OZOTask {
     }
     # METHODS: AddTask method
     [Void] AddTask() {
+        # Determine if the task does not exist and is valid
+        If ($this.Exists() -eq $false -And $this.Validates() -eq $true) {
+            # Task does not exist and is valid; register it
+            $null = $this.RegisterTask($false)
+        }
+    }
+    # METHODS: GetRegistrationParameters method
+    Hidden [Hashtable] GetRegistrationParameters() {
         # Local variables
         [System.Collections.Generic.List[Microsoft.Management.Infrastructure.CimInstance]] $Triggers = @()
         $actionParameters = @{}
         $settingsParameters = @{}
         $scheduledTaskParameters = @{}
-        # Determine if the task does not exist and is valid
-        If ($this.Exists() -eq $false -And $this.Validates() -eq $true) {
-            # Task does not exist and is valid; build the action, settings and triggers
-            ## ACTION PARAMETERS
-            # Determine if the script is a PowerShell script
-            If ([System.IO.Path]::GetExtension($this.Script) -eq ".ps1") {
-                # Script is PowerShell; set action parameters for powershell.exe
-                $actionParameters = @{
-                    Execute = 'powershell.exe'
-                    Argument = ('-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy RemoteSigned  -File "' + $this.Script + '" ' + $this.Parameters)
-                    WorkingDirectory = $this.Directory
-                }
-            } Else {
-                # Script is not PowerShell; set action parameters for cmd.exe
-                $actionParameters = @{
-                    Execute = "cmd.exe"
-                    Argument = ('/Q /C "' + $this.Script + '" ' + $this.Parameters)
-                    WorkingDirectory = $this.Directory
-                }
+        # Build the action, settings and triggers; the definition has already been validated
+        ## ACTION PARAMETERS
+        # Determine if the script is a PowerShell script
+        If ([System.IO.Path]::GetExtension($this.Script) -eq ".ps1") {
+            # Script is PowerShell; set action parameters for powershell.exe
+            $actionParameters = @{
+                Execute = 'powershell.exe'
+                Argument = ('-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy RemoteSigned  -File "' + $this.Script + '" ' + $this.Parameters)
+                WorkingDirectory = $this.Directory
             }
-            ## SETTINGS PARAMETERS
-            # Build settings parameters from Settings
-            $settingsParameters = $this.GetSettingsParameters()
-            # Determine if Disabled is set
-            If ($this.Disabled -eq $true) {
-                # Disabled is set; add the Disable parameter
-                $settingsParameters.Disable = $true
+        } Else {
+            # Script is not PowerShell; set action parameters for cmd.exe
+            $actionParameters = @{
+                Execute = "cmd.exe"
+                Argument = ('/Q /C "' + $this.Script + '" ' + $this.Parameters)
+                WorkingDirectory = $this.Directory
             }
-            ## TRIGGERS AND SCHEDULED TASK PARAMETERS
-            # Determine if at least one of Scheduled, Once or AtReboot is true
-            If ($this.Scheduled -eq $true -Or $this.Once -eq $true -Or $this.AtReboot -eq $true) {
-                # At least one of Scheduled, Once or AtReboot is true; determine if Scheduled is true and at least one schedule is valid
-                If ($this.Scheduled -eq $true -And ($this.OZOSchedules | Where-Object {$_.Valid -eq $true}).Count -gt 0) {
-                    # Scheduled is true and at least one schedule is valid; iterate over the valid schedules
-                    ForEach ($Schedule in ($this.OZOSchedules | Where-Object {$_.Valid -eq $true})) {
-                        # Try to create a weekly trigger and add it to Triggers
-                        Try {
-                            $Triggers.Add((New-ScheduledTaskTrigger -Weekly -DaysOfWeek $Schedule.Weekday -At $Schedule.StartTime -RandomDelay (New-TimeSpan -Start ([DateTime]$Schedule.StartTime) -End (([DateTime]$Schedule.StartTime).AddSeconds($Schedule.RandomDelay)))))
-                            # Success
-                        } Catch {
-                            # Failure; log an error
-                            $this.ozoLogger.Write(("Failed to add schedule for weekday " + $Schedule.Weekday + " with start time " + $Schedule.StartTime + " and random delay " + $Schedule.RandomDelay + " with error " + $_.Exception.Message + "."),"Error")
-                        }
-                    }
-                }
-                # Determine if Once is true and OnceDateTime is valid
-                If ($this.Once -eq $true -And $null -ne $this.OnceDateTime -And $this.OnceDateTime.Valid -eq $true) {
-                    # Once is true and OnceDateTime is valid; try to create a one-time trigger
+        }
+        ## SETTINGS PARAMETERS
+        # Build settings parameters from Settings
+        $settingsParameters = $this.GetSettingsParameters()
+        # Determine if Disabled is set
+        If ($this.Disabled -eq $true) {
+            # Disabled is set; add the Disable parameter
+            $settingsParameters.Disable = $true
+        }
+        ## TRIGGERS AND SCHEDULED TASK PARAMETERS
+        # Determine if at least one of Scheduled, Once or AtReboot is true
+        If ($this.Scheduled -eq $true -Or $this.Once -eq $true -Or $this.AtReboot -eq $true) {
+            # At least one of Scheduled, Once or AtReboot is true; determine if Scheduled is true and at least one schedule is valid
+            If ($this.Scheduled -eq $true -And ($this.OZOSchedules | Where-Object {$_.Valid -eq $true}).Count -gt 0) {
+                # Scheduled is true and at least one schedule is valid; iterate over the valid schedules
+                ForEach ($Schedule in ($this.OZOSchedules | Where-Object {$_.Valid -eq $true})) {
+                    # Try to create a weekly trigger and add it to Triggers
                     Try {
-                        $Triggers.Add((New-ScheduledTaskTrigger -Once -At $this.OnceDateTime.DateTime -RandomDelay (New-TimeSpan -Start ([DateTime]$this.OnceDateTime.DateTime) -End (([DateTime]$this.OnceDateTime.DateTime).AddSeconds($this.OnceDateTime.RandomDelay)))))
+                        $Triggers.Add((New-ScheduledTaskTrigger -Weekly -DaysOfWeek $Schedule.Weekday -At $Schedule.StartTime -RandomDelay (New-TimeSpan -Start ([DateTime]$Schedule.StartTime) -End (([DateTime]$Schedule.StartTime).AddSeconds($Schedule.RandomDelay)))))
                         # Success
                     } Catch {
                         # Failure; log an error
-                        $this.ozoLogger.Write(("Failed to add once schedule with start time " + $this.OnceDateTime.DateTime + " and random delay " + $this.OnceDateTime.RandomDelay + " with error " + $_.Exception.Message + "."),"Error")
-                    }
-                }
-                # Determine if AtReboot is true
-                If ($this.AtReboot -eq $true) {
-                    # AtReboot is true; create a boot trigger and add it to Triggers
-                    $Triggers.Add((New-ScheduledTaskTrigger -AtStartup))
-                }
-                # Set Register-ScheduledTask parameters, including User
-                $scheduledTaskParameters = @{
-                    TaskName = $this.Name
-                    User     = $this.User
-                    Action   = (New-ScheduledTaskAction @actionParameters)
-                    Trigger  = $Triggers
-                    Settings = (New-ScheduledTaskSettingsSet @settingsParameters)
-                }
-            # ElseIf determine if AtLogon is true and Scheduled, Once and AtReboot are false
-            } ElseIf ($this.AtLogon -eq $true -And $this.Scheduled -eq $false -And $this.Once -eq $false -And $this.AtReboot -eq $false) {
-                # AtLogon is the only trigger; create a logon trigger and add it to Triggers
-                $Triggers.Add((New-ScheduledTaskTrigger -AtLogOn))
-                # Set Register-ScheduledTask parameters, without User
-                $scheduledTaskParameters = @{
-                    TaskName = $this.Name
-                    Action   = (New-ScheduledTaskAction @actionParameters)
-                    Trigger  = $Triggers
-                    Settings = (New-ScheduledTaskSettingsSet @settingsParameters)
-                }
-            }
-            # Determine if DeleteExpiredTaskAfter is set
-            If ($settingsParameters.ContainsKey("DeleteExpiredTaskAfter") -eq $true) {
-                # DeleteExpiredTaskAfter is set; iterate over Triggers, since registration fails unless every trigger has an EndBoundary
-                ForEach ($Trigger in $Triggers) {
-                    # Determine if the trigger does not already have an EndBoundary
-                    If ([String]::IsNullOrEmpty($Trigger.EndBoundary) -eq $true) {
-                        # EndBoundary is not set; set it 99 years ahead so the schedule is unchanged
-                        $Trigger.EndBoundary = (Get-Date).AddYears(99).ToString("yyyy-MM-ddTHH:mm:ss")
+                        $this.ozoLogger.Write(("Failed to add schedule for weekday " + $Schedule.Weekday + " with start time " + $Schedule.StartTime + " and random delay " + $Schedule.RandomDelay + " with error " + $_.Exception.Message + "."),"Error")
                     }
                 }
             }
-            # Determine if at least one trigger is defined
-            If ($Triggers.Count -gt 0) {
-                # At least one trigger is defined; try to register the task
+            # Determine if Once is true and OnceDateTime is valid
+            If ($this.Once -eq $true -And $null -ne $this.OnceDateTime -And $this.OnceDateTime.Valid -eq $true) {
+                # Once is true and OnceDateTime is valid; try to create a one-time trigger
                 Try {
-                    Register-ScheduledTask @scheduledTaskParameters -ErrorAction Stop
+                    $Triggers.Add((New-ScheduledTaskTrigger -Once -At $this.OnceDateTime.DateTime -RandomDelay (New-TimeSpan -Start ([DateTime]$this.OnceDateTime.DateTime) -End (([DateTime]$this.OnceDateTime.DateTime).AddSeconds($this.OnceDateTime.RandomDelay)))))
                     # Success
                 } Catch {
                     # Failure; log an error
-                    $this.ozoLogger.Write(("Failed to register the " + $this.Name + " task with error " + $_ + "."),"Error")
+                    $this.ozoLogger.Write(("Failed to add once schedule with start time " + $this.OnceDateTime.DateTime + " and random delay " + $this.OnceDateTime.RandomDelay + " with error " + $_.Exception.Message + "."),"Error")
                 }
-            } Else {
-                # No triggers are defined; log an error
-                $this.ozoLogger.Write("No triggers were defined.","Error")
             }
+            # Determine if AtReboot is true
+            If ($this.AtReboot -eq $true) {
+                # AtReboot is true; create a boot trigger and add it to Triggers
+                $Triggers.Add((New-ScheduledTaskTrigger -AtStartup))
+            }
+            # Set Register-ScheduledTask parameters, including User
+            $scheduledTaskParameters = @{
+                TaskName = $this.Name
+                User     = $this.User
+                Action   = (New-ScheduledTaskAction @actionParameters)
+                Trigger  = $Triggers
+                Settings = (New-ScheduledTaskSettingsSet @settingsParameters)
+            }
+        # ElseIf determine if AtLogon is true and Scheduled, Once and AtReboot are false
+        } ElseIf ($this.AtLogon -eq $true -And $this.Scheduled -eq $false -And $this.Once -eq $false -And $this.AtReboot -eq $false) {
+            # AtLogon is the only trigger; create a logon trigger and add it to Triggers
+            $Triggers.Add((New-ScheduledTaskTrigger -AtLogOn))
+            # Set Register-ScheduledTask parameters, without User
+            $scheduledTaskParameters = @{
+                TaskName = $this.Name
+                Action   = (New-ScheduledTaskAction @actionParameters)
+                Trigger  = $Triggers
+                Settings = (New-ScheduledTaskSettingsSet @settingsParameters)
+            }
+        }
+        # Determine if DeleteExpiredTaskAfter is set
+        If ($settingsParameters.ContainsKey("DeleteExpiredTaskAfter") -eq $true) {
+            # DeleteExpiredTaskAfter is set; iterate over Triggers, since registration fails unless every trigger has an EndBoundary
+            ForEach ($Trigger in $Triggers) {
+                # Determine if the trigger does not already have an EndBoundary
+                If ([String]::IsNullOrEmpty($Trigger.EndBoundary) -eq $true) {
+                    # EndBoundary is not set; set it 99 years ahead so the schedule is unchanged
+                    $Trigger.EndBoundary = (Get-Date).AddYears(99).ToString("yyyy-MM-ddTHH:mm:ss", [System.Globalization.CultureInfo]::InvariantCulture)
+                }
+            }
+        }
+        # Determine if no trigger is defined
+        If ($Triggers.Count -eq 0) {
+            # No trigger is defined; log an error and return null
+            $this.ozoLogger.Write("No triggers were defined.","Error")
+            return $null
+        }
+        # Return the Register-ScheduledTask parameters
+        return $scheduledTaskParameters
+    }
+    # METHODS: RegisterTask method
+    Hidden [Boolean] RegisterTask([Boolean]$Replace) {
+        # Build the Register-ScheduledTask parameters
+        [Hashtable] $ScheduledTaskParameters = $this.GetRegistrationParameters()
+        # Determine if the parameters couldn't be built
+        If ($null -eq $ScheduledTaskParameters) {
+            # Parameters couldn't be built; the reason is already logged
+            return $false
+        }
+        # Determine if an existing task is being replaced
+        If ($Replace -eq $true) {
+            # Replacing; overwrite the task in place, in its own folder, so it is never removed first
+            $ScheduledTaskParameters.Force = $true
+            # Determine if the task's folder is known
+            If ([String]::IsNullOrEmpty($this.TaskPath) -eq $false) {
+                # Folder is known; register the task in that folder
+                $ScheduledTaskParameters.TaskPath = $this.TaskPath
+            }
+        }
+        # Try to register the task
+        Try {
+            $null = Register-ScheduledTask @ScheduledTaskParameters -ErrorAction Stop
+            # Success
+            return $true
+        } Catch {
+            # Failure; log an error
+            $this.ozoLogger.Write(("Failed to register the " + $this.Name + " task with error " + $_ + "."),"Error")
+            return $false
         }
     }
     # METHODS: EnableTask method
@@ -750,12 +779,14 @@ Class OZOTask {
     }
     # METHODS: UpdateTask method
     [Void] UpdateTask() {
-        # Call RemoveTask to disable and remove the task
-        $this.RemoveTask()
-        # Determine if the task does not exist
+        # Determine if no task with this name exists
         If ($this.Exists() -eq $false) {
-            # Task does not exist; call AddTask to add it
+            # No task exists; call AddTask to add it, as earlier versions did
             $this.AddTask()
+        # ElseIf determine if the name is unique and the definition is valid
+        } ElseIf ($null -ne $this.ResolveTask() -And $this.Validates() -eq $true) {
+            # Name is unique and the definition is valid; replace the task in place, so a failed registration leaves the original task unchanged
+            $null = $this.RegisterTask($true)
         }
     }
 }
@@ -1153,7 +1184,7 @@ Function Set-OZOScheduledTask {
         .SYNOPSIS
         Replaces a scheduled task with a new JSON definition.
         .DESCRIPTION
-        The Set-OZOScheduledTask function removes an existing scheduled task and registers it again from a JSON definition, supplied as a file or as a compressed JSON string. It runs .ps1 scripts with powershell.exe and all other files with cmd.exe. If no task with that name exists, the function makes no change.
+        The Set-OZOScheduledTask function replaces an existing scheduled task with a JSON definition, supplied as a file or as a compressed JSON string. The task is replaced in place, in its own Task Scheduler folder, so if the new definition can't be registered, the existing task is left unchanged. It runs .ps1 scripts with powershell.exe and all other files with cmd.exe. If no task with that name exists, the function makes no change.
         .PARAMETER JsonFile
         Specifies the path to a JSON file that defines the task.
         .PARAMETER JsonString

@@ -30,7 +30,7 @@ Set-OZOScheduledTask
 
 ## Description
 
-The `Set-OZOScheduledTask` function removes an existing scheduled task and registers it again from a JSON definition, supplied as a file or as a compressed JSON string. It runs `.ps1` scripts with `powershell.exe` and all other files with `cmd.exe`. If no task with that name exists, the function makes no change; use `New-OZOScheduledTask` to create it.
+The `Set-OZOScheduledTask` function replaces an existing scheduled task with a JSON definition, supplied as a file or as a compressed JSON string. The task is replaced in place, in its own Task Scheduler folder, so if the new definition can't be registered, the existing task is left unchanged. It runs `.ps1` scripts with `powershell.exe` and all other files with `cmd.exe`. If no task with that name exists, the function makes no change; use `New-OZOScheduledTask` to create it.
 
 The task is matched by the `Name` key in the definition. The definition must pass validation before the existing task is removed. For every key in the definition, see [about_OZOTaskDefinition](about_OZOTaskDefinition.md).
 
@@ -230,7 +230,6 @@ When you use the `PassThru` parameter, this function returns an [OZOTask](OZOTas
 
 The following are bugs, not intended behaviour. Do not rely on them; they may change in a future version.
 
-- The existing task is removed before the new definition is registered. If registration then fails, the original task is gone.
 - If no task with the specified name exists, the function makes no change and logs nothing.
 
 ## Related Links

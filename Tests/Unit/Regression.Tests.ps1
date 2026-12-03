@@ -195,4 +195,43 @@ Describe "Regression tests" {
             $Task.OZOSchedules[0].Valid | Should -BeTrue
         }
     }
+
+    Describe "Bug 5: Set-OZOScheduledTask replaces the task in place" {
+        BeforeEach {
+            New-OZOScheduledTask -JsonString ($script:Definition | ConvertTo-Json -Depth 5 -Compress)
+            $script:Definition.Parameters = "-Changed"
+        }
+        It "keeps the original task when registering the new definition fails" {
+            Mock -ModuleName OZOTaskScheduler -CommandName Register-ScheduledTask -MockWith { throw "Registration failed." }
+            Set-OZOScheduledTask -JsonString ($script:Definition | ConvertTo-Json -Depth 5 -Compress)
+            $script:OZOTestTasks.Count | Should -Be 1
+            (Get-OZOTestLogMessage -Level Error) -join "`n" | Should -Match "Failed to register the Example task"
+        }
+        It "doesn't unregister the task" {
+            Set-OZOScheduledTask -JsonString ($script:Definition | ConvertTo-Json -Depth 5 -Compress)
+            Should -Invoke Unregister-ScheduledTask -ModuleName OZOTaskScheduler -Times 0 -Exactly
+            (Get-OZOScheduledTask -TaskName "Example").Parameters | Should -Be "-Changed"
+        }
+        It "replaces a task in a subfolder in that folder" {
+            $script:OZOTestTasks.Clear()
+            $script:OZOTestTasks.Add((New-OZOTestScheduledTask -TaskName "Example" -TaskPath "\Contoso\"))
+            Set-OZOScheduledTask -JsonString ($script:Definition | ConvertTo-Json -Depth 5 -Compress)
+            $script:OZOTestTasks.Count | Should -Be 1
+            $script:OZOTestTasks[0].TaskPath | Should -Be "\Contoso\"
+            (Get-OZOScheduledTask -TaskName "Example").Parameters | Should -Be "-Changed"
+        }
+        It "changes nothing when the name exists in more than one folder" {
+            $script:OZOTestTasks.Add((New-OZOTestScheduledTask -TaskName "Example" -TaskPath "\Contoso\"))
+            Set-OZOScheduledTask -JsonString ($script:Definition | ConvertTo-Json -Depth 5 -Compress)
+            $script:OZOTestTasks.Count | Should -Be 2
+            Should -Invoke Register-ScheduledTask -ModuleName OZOTaskScheduler -Times 1 -Exactly
+        }
+        It "OZOTask.UpdateTask() validates before changing anything" {
+            InModuleScope OZOTaskScheduler {
+                $Task = [OZOTask]::new("Example", "C:\DoesNotExist\Missing.ps1", "", "", $false, $null, "SYSTEM", $false, $true, $false, $null, $false, $null)
+                $Task.UpdateTask()
+            }
+            $script:OZOTestTasks.Count | Should -Be 1
+        }
+    }
 }

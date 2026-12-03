@@ -99,7 +99,7 @@ value. **Verified** against Microsoft Learn (TaskSettings.DeleteExpiredTaskAfter
 | 2 | Disable, Enable, Export and Remove act on a missing task | Fixed (commit 4) |
 | 3 | Export's `-WhatIf` says "Remove scheduled task" | Fixed (commit 4) |
 | 4 | Silent no-ops; failures invisible to the caller | Open (decision: Write-Verbose only) |
-| 5 | `UpdateTask` removes the task before registering | Open |
+| 5 | `UpdateTask` removes the task before registering | Fixed (commit 8) |
 | 6 | `GetExistingTask` logs `$_` outside a Catch; repeated Get calls | Open |
 | 7 | `Validates` throws when Script and Directory are empty | Fixed (commit 5) |
 | 8 | Integration test prompts at Remove | Fixed (commit 2) |
