@@ -12,7 +12,37 @@ Labels: **Verified** (observed or tested, with evidence) | **Inferred**
   `OZOTaskScheduler Integration*`, and leaves staged files in
   `%SYSTEMDRIVE%\Temp`. Run it on a test machine, not the host. **Verified**
   (2026-12-03).
-- **Unit tests:** none exist yet. See PLAN M3.
+- **Unit tests:** from the repo root, unelevated, in both editions:
+  `pwsh -NoProfile -File .\Tests\Invoke-UnitTests.ps1` and
+  `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Tests\Invoke-UnitTests.ps1`.
+  The runner imports Pester 5.5+ explicitly (5.1 ships Pester 3.4; the
+  workstation has 6.2.0) and exits with the failed-test count. Add
+  `-Output Detailed` for every test name. **Verified** (2026-12-03, Pshelly).
+- **How the unit tests load the module:**
+  `Tests/Support/Import-OZOTaskSchedulerUnderTest.ps1` strips only the
+  `#Requires -RunAsAdministrator` line and imports the text as a dynamic
+  module named `OZOTaskScheduler`, so `Mock -ModuleName OZOTaskScheduler`
+  reaches commands called from class methods. `Module.Tests.ps1` guards that
+  the `#Requires` line is still in the file. **Verified**.
+- **Pitfall: import the module once per session.** In Windows PowerShell 5.1,
+  methods of a class defined by a re-imported module stay bound to the
+  first import, so mocks on the second import never reach them, and the
+  real Task Scheduler and OZOLogger commands run. (It happened once on
+  2026-12-03: real `Register-ScheduledTask` was refused because the session
+  wasn't elevated, and the real OZOLogger wrote event 4100 entries. No task
+  was created.) The import helper now loads the module only once, and
+  `Add-OZOTestMock` runs a canary that throws if the class methods don't see
+  the mocks. **Verified**.
+- **Test doubles:** `Tests/Support/OZOTestDoubles.ps1` holds a fake
+  OZOLogger and an in-memory fake Task Scheduler (`$script:OZOTestTasks`).
+  Only Get-, Register-, Unregister-, Enable- and Disable-ScheduledTask are
+  mocked; the `New-ScheduledTask*` builders run for real, because they only
+  build CimInstance objects and work unelevated. Like the real command, the
+  fake `Get-ScheduledTask` treats `TaskName` as a wildcard and searches every
+  folder. **Verified**.
+- **Static checks:** `Invoke-ScriptAnalyzer -Path . -Recurse -Settings
+  .\PSScriptAnalyzerSettings.psd1` (Error and Warning). PSScriptAnalyzer
+  barely inspects class method bodies, so the unit suite matters more.
 - **Running the test unattended:** `Remove-OZOScheduledTask` has
   `ConfirmImpact="High"`, so the test prompts. Use a runner script that sets
   `$global:ConfirmPreference = 'None'` first, and start it in a child
@@ -22,8 +52,8 @@ Labels: **Verified** (observed or tested, with evidence) | **Inferred**
   - Documentation-only changes (comments, help, HelpMessage strings, `.md`
     files): no test run. Check that the .psm1 parses and links resolve, and
     say in the handoff that tests weren't run.
-  - The future Pester unit suite (PLAN M3): run it on the local workstation.
-    It must not need elevation or the lab.
+  - The Pester unit suite (`Tests/`): run it on the local workstation, in
+    both pwsh 7 and powershell 5.1. It must not need elevation or the lab.
   - The integration test: run it in the lab, not on the workstation,
     because it creates real scheduled tasks and needs elevation.
 - **Where to run the integration test:** the OZO AD lab Windows 11 client (OZO and OZOLogger

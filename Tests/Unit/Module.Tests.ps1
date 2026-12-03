@@ -1,0 +1,61 @@
+BeforeAll {
+    # Paths of the module files
+    $script:ModuleFolder = Join-Path -Path $PSScriptRoot -ChildPath "..\..\OZOTaskScheduler"
+    $script:Psm1Path = (Resolve-Path -LiteralPath (Join-Path -Path $script:ModuleFolder -ChildPath "OZOTaskScheduler.psm1")).ProviderPath
+    $script:Psd1Path = (Resolve-Path -LiteralPath (Join-Path -Path $script:ModuleFolder -ChildPath "OZOTaskScheduler.psd1")).ProviderPath
+    $script:Manifest = Import-PowerShellDataFile -LiteralPath $script:Psd1Path
+    # Load the module under test
+    . (Join-Path -Path $PSScriptRoot -ChildPath "..\Support\Import-OZOTaskSchedulerUnderTest.ps1")
+}
+
+Describe "Module files" {
+    It "keeps #Requires -RunAsAdministrator as the first line of the .psm1" {
+        (Get-Content -LiteralPath $script:Psm1Path -TotalCount 1) | Should -BeExactly "#Requires -RunAsAdministrator"
+    }
+    It "parses the .psm1 without errors" {
+        $Tokens = $null
+        $ParseErrors = $null
+        $null = [System.Management.Automation.Language.Parser]::ParseFile($script:Psm1Path, [ref]$Tokens, [ref]$ParseErrors)
+        $ParseErrors | Should -BeNullOrEmpty
+    }
+    It "keeps the .psd1 encoded as UTF-16 LE with a byte order mark" {
+        $Bytes = [System.IO.File]::ReadAllBytes($script:Psd1Path)
+        $Bytes[0] | Should -Be 0xFF
+        $Bytes[1] | Should -Be 0xFE
+    }
+    It "keeps the .psm1 as ASCII" {
+        $Bytes = [System.IO.File]::ReadAllBytes($script:Psm1Path)
+        @($Bytes | Where-Object { $_ -gt 127 }).Count | Should -Be 0
+    }
+}
+
+Describe "Module manifest" {
+    It "has an explicit FunctionsToExport list with no wildcards" {
+        $script:Manifest.FunctionsToExport | Should -Not -Contain "*"
+        @($script:Manifest.FunctionsToExport).Count | Should -BeGreaterThan 0
+    }
+    It "exports exactly the functions that the module defines and exports" {
+        $Exported = (Get-Module -Name OZOTaskScheduler).ExportedFunctions.Keys | Sort-Object
+        $Exported | Should -Be ($script:Manifest.FunctionsToExport | Sort-Object)
+    }
+    It "requires the OZOLogger module" {
+        $script:Manifest.RequiredModules | Should -Contain "OZOLogger"
+    }
+    It "uses OZOTaskScheduler.psm1 as the root module" {
+        $script:Manifest.RootModule | Should -Be "OZOTaskScheduler.psm1"
+    }
+}
+
+Describe "Comment-based help" {
+    It "<_> has a synopsis, a description, an example and a link" -ForEach @(
+        "Disable-OZOScheduledTask", "Enable-OZOScheduledTask", "Export-OZOScheduledTask", "Get-OZOScheduledTask",
+        "New-OZOScheduledTask", "Remove-OZOScheduledTask", "Set-OZOScheduledTask"
+    ) {
+        $Help = Get-Help -Name $_ -Full
+        $Help.Synopsis | Should -Not -BeNullOrEmpty
+        $Help.Synopsis | Should -Not -Match "See description"
+        ($Help.Description | Out-String) | Should -Not -BeNullOrEmpty
+        @($Help.Examples.Example).Count | Should -BeGreaterThan 0
+        ($Help.relatedLinks | Out-String) | Should -Match "github.com/onezeroone-dev/OZOTaskScheduler-PowerShell-Module"
+    }
+}

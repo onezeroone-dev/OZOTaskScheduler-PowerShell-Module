@@ -59,9 +59,28 @@ The functions write errors and warnings through [OZOLogger](https://github.com/o
 
 ## Running the tests
 
-The repository has one integration test, `ozotaskscheduler-test.ps1`. There's no unit test suite yet.
+The repository has two sets of tests: a unit test suite that runs anywhere, and an integration test that runs only on a test computer.
 
-The test creates, changes and removes **real scheduled tasks** on the computer it runs on, so run it on a test computer or virtual machine. From the repository root, in an elevated session with the OZO and OZOLogger modules installed, run:
+### Unit tests
+
+The unit tests are in the `Tests` folder and use [Pester](https://pester.dev) 5.5 or later. They replace Task Scheduler and OZOLogger with test doubles, so they don't need an elevated session, don't need the OZO or OZOLogger modules, and don't change anything on the computer. From the repository root, run them in both PowerShell 7 and Windows PowerShell 5.1:
+
+```powershell
+pwsh -NoProfile -File .\Tests\Invoke-UnitTests.ps1
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Tests\Invoke-UnitTests.ps1
+```
+
+The script imports Pester explicitly, because Windows PowerShell 5.1 ships with Pester 3.4, and exits with the number of failed tests. Add `-Output Detailed` to list every test. To install Pester, run `Install-Module -Name Pester -Scope CurrentUser -SkipPublisherCheck`.
+
+To check the code with [PSScriptAnalyzer](https://learn.microsoft.com/powershell/utility-modules/psscriptanalyzer/overview), run:
+
+```powershell
+Invoke-ScriptAnalyzer -Path . -Recurse -Settings .\PSScriptAnalyzerSettings.psd1
+```
+
+### Integration test
+
+The integration test, `ozotaskscheduler-test.ps1`, creates, changes and removes **real scheduled tasks** on the computer it runs on, so run it on a test computer or virtual machine. From the repository root, in an elevated session with the OZO and OZOLogger modules installed, run:
 
 ```powershell
 .\ozotaskscheduler-test.ps1
