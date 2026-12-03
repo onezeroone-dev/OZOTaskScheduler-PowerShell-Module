@@ -52,6 +52,8 @@ Function New-OZOTestScheduledTask {
         Specifies the task triggers.
         .PARAMETER Settings
         Specifies the task settings.
+        .PARAMETER Principal
+        The task principal, such as the object from New-ScheduledTaskPrincipal. When it is set, UserId is ignored.
         .PARAMETER UserId
         Specifies the account the task runs as. The default is SYSTEM.
         .EXAMPLE
@@ -67,7 +69,8 @@ Function New-OZOTestScheduledTask {
         [Parameter(Mandatory = $false)][Object[]]$Action = @(New-ScheduledTaskAction -Execute "cmd.exe" -Argument '/Q /C "C:\Temp\Example.cmd" ' -WorkingDirectory "C:\Temp"),
         [Parameter(Mandatory = $false)][Object[]]$Trigger = @(New-ScheduledTaskTrigger -AtStartup),
         [Parameter(Mandatory = $false)][Object]$Settings = (New-ScheduledTaskSettingsSet),
-        [Parameter(Mandatory = $false)][String]$UserId = "SYSTEM"
+        [Parameter(Mandatory = $false)][String]$UserId = "SYSTEM",
+        [Parameter(Mandatory = $false)][Object]$Principal = $null
     )
     # Return the fake task
     return [PSCustomObject]@{
@@ -76,7 +79,7 @@ Function New-OZOTestScheduledTask {
         Actions   = @($Action)
         Triggers  = @($Trigger)
         Settings  = $Settings
-        Principal = [PSCustomObject]@{ UserId = $UserId }
+        Principal = $(If ($null -ne $Principal) { $Principal } Else { [PSCustomObject]@{ UserId = $UserId } })
     }
 }
 
@@ -182,7 +185,7 @@ Function Add-OZOTestMock {
         }
         # Remove the existing task, then add the new one
         ForEach ($Task in $Existing) { $null = $script:OZOTestTasks.Remove($Task) }
-        $NewTask = New-OZOTestScheduledTask -TaskName $TaskName -TaskPath $Path -Action $Action -Trigger $Trigger -Settings $Settings -UserId $User
+        $NewTask = New-OZOTestScheduledTask -TaskName $TaskName -TaskPath $Path -Action $Action -Trigger $Trigger -Settings $Settings -UserId $User -Principal $Principal
         $script:OZOTestTasks.Add($NewTask)
         # Return the new task
         return $NewTask

@@ -132,7 +132,7 @@ At least one of `Scheduled`, `Once`, `AtReboot` and `AtLogon` must be `true`.
 
 - `Scheduled`, `Once` and `AtReboot` can be combined. Tasks with any of these triggers run as the SYSTEM account.
 - `AtLogon` is used only when `Scheduled`, `Once` and `AtReboot` are all `false`. When it's combined with any of them, the logon trigger isn't created, the other triggers are, and a warning is logged.
-- A task with only an `AtLogon` trigger is registered without a user account, so Task Scheduler sets it to run as the account that created it, with the "Run only when user is logged on" option and without elevated privileges. Its logon trigger fires when any user logs on, but the task always runs as the account that created it, and only while that account is logged on; it never runs as the user who logged on. To run a script as each user who logs on, change the task's principal after creating it, in Task Scheduler or with `Set-ScheduledTask`, for example to the Users group.
+- A task with only an `AtLogon` trigger runs as the user who logs on. It's registered with the built-in Users group as its principal (the well-known SID `S-1-5-32-545`, so it works in every Windows language) and the `Limited` run level: when any member of Users logs on, the task runs once in that user's session, as that user, without elevated privileges. In Task Scheduler it shows the Users group as the account and "Run only when user is logged on".
 
 Every task is created with Task Scheduler's "Run task as soon as possible after a scheduled start is missed" setting (`StartWhenAvailable`) turned on.
 

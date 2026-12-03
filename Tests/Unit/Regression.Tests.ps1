@@ -437,4 +437,37 @@ Describe "Regression tests" {
             Export-OZOScheduledTask -TaskName "Example" -OutFile $script:OutFile -ErrorAction SilentlyContinue | Should -BeNullOrEmpty
         }
     }
+    Describe "Bug 9: an AtLogon-only task runs as the user who logs on" {
+        BeforeAll {
+            # Convert a principal's GroupId, which may be a SID or a localized account name, to a SID
+            Function ConvertTo-OZOTestSid {
+                Param ([String]$Account)
+                If ($Account -match '^S-1-') { return $Account }
+                return ([System.Security.Principal.NTAccount]$Account).Translate([System.Security.Principal.SecurityIdentifier]).Value
+            }
+        }
+        BeforeEach {
+            $script:Definition.AtReboot = $false
+            $script:Definition.AtLogon = $true
+        }
+        It "registers the task for the Users group (S-1-5-32-545), not as the registering account" {
+            New-OZOScheduledTask -JsonString ($script:Definition | ConvertTo-Json -Depth 5 -Compress)
+            Should -Invoke Register-ScheduledTask -ModuleName OZOTaskScheduler -Times 1 -Exactly -ParameterFilter { $null -ne $Principal -and [String]::IsNullOrEmpty($User) }
+            $Registered = $script:OZOTestTasks[0].Principal
+            ConvertTo-OZOTestSid -Account $Registered.GroupId | Should -Be "S-1-5-32-545"
+            [String]$Registered.LogonType | Should -Be "Group"
+            [String]$Registered.RunLevel | Should -Be "Limited"
+        }
+        It "keeps the Users principal when Set-OZOScheduledTask replaces the task" {
+            New-OZOScheduledTask -JsonString ($script:Definition | ConvertTo-Json -Depth 5 -Compress)
+            $script:Definition.Parameters = "-Changed"
+            Set-OZOScheduledTask -JsonString ($script:Definition | ConvertTo-Json -Depth 5 -Compress)
+            ConvertTo-OZOTestSid -Account $script:OZOTestTasks[0].Principal.GroupId | Should -Be "S-1-5-32-545"
+        }
+        It "still runs a task with other triggers as SYSTEM" {
+            $script:Definition.AtReboot = $true
+            New-OZOScheduledTask -JsonString ($script:Definition | ConvertTo-Json -Depth 5 -Compress)
+            Should -Invoke Register-ScheduledTask -ModuleName OZOTaskScheduler -Times 1 -Exactly -ParameterFilter { $User -eq "SYSTEM" -and $null -eq $Principal }
+        }
+    }
 }

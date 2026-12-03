@@ -237,7 +237,7 @@ When you use the `PassThru` parameter, this function returns an [OZOTask](OZOTas
 - The task name in the definition is matched literally. If a task with that name already exists in any Task Scheduler folder, the function makes no change. New tasks are created in the root folder.
 - The task runs `.ps1` scripts as `powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy RemoteSigned -File "<Script>" <Parameters>`, and all other files as `cmd.exe /Q /C "<Script>" <Parameters>`.
 - Tasks with `Scheduled`, `Once` or `AtReboot` triggers always run as the SYSTEM account; there is currently no JSON option to choose a different account. To run a task as a different user, create it with this module first, then change its principal in Task Scheduler or with `Set-ScheduledTask`.
-- A task with only an `AtLogon` trigger runs as the account that created it, only while that account is logged on, and without elevated privileges. See [Triggers](about_OZOTaskDefinition.md#triggers).
+- A task with only an `AtLogon` trigger runs as the user who logs on, without elevated privileges: it's registered for the built-in Users group. See [Triggers](about_OZOTaskDefinition.md#triggers).
 
 ## Related Links
 
