@@ -119,10 +119,12 @@ Class OZOTask {
         $this.Name = $Name
         # Create a logger object
         $this.ozoLogger = (New-OZOLogger)
-        # Determine if the task exists
-        If ($this.Exists() -eq $true) {
-            # Task exists; populate from existing task
-            $this.GetExistingTask()
+        # Get the task, if its name is unique; this is the only Task Scheduler lookup
+        $ScheduledTask = $this.ResolveTask()
+        # Determine if the task was found
+        If ($null -ne $ScheduledTask) {
+            # Task was found; populate from it
+            $this.PopulateFromTask($ScheduledTask)
         }
     }
     # METHODS: Constructor method (full definition)
@@ -310,7 +312,18 @@ Class OZOTask {
         $ScheduledTask = $this.ResolveTask()
         # Determine if the task was found
         If ($null -ne $ScheduledTask) {
-            # Task was found; populate Disabled
+            # Task was found; populate from it
+            $this.PopulateFromTask($ScheduledTask)
+        } Else {
+            # Task wasn't found in exactly one folder; log an error
+            $this.ozoLogger.Write(("Failed to get the " + $this.Name + " task: no task with that name was found in exactly one Task Scheduler folder."), "Error")
+        }
+    }
+    # METHODS: PopulateFromTask method
+    Hidden [Void] PopulateFromTask([Object]$ScheduledTask) {
+        # Determine if the task is not null
+        If ($null -ne $ScheduledTask) {
+            # Task is not null; populate Disabled
             $this.Disabled = -Not [Boolean]$ScheduledTask.Settings.Enabled
             # Populate Settings
             $this.Settings = [PSCustomObject]@{
@@ -450,9 +463,6 @@ Class OZOTask {
                     }
                 }
             }
-        } Else {
-            # Task does not exist; log an error
-            $this.ozoLogger.Write(("Failed to get the " + $this.Name + " task with error " + $_ + "."), "Error")
         }
     }
     # METHODS: GetPriorityValue method
@@ -1125,8 +1135,8 @@ Function New-OZOScheduledTask {
     If ($null -ne $ozoJsonTask -And $null -ne $ozoJsonTask.Task -And $ozoJsonTask.Task.Exists() -eq $false -And $ozoJsonTask.Task.Validates() -eq $true) {
         # Task does not exist and validates; determine if ShouldProcess confirms creating it
         If ($PSCmdlet.ShouldProcess($ozoJsonTask.Task.Name, "Create scheduled task")) {
-            # ShouldProcess confirms; call AddTask to create the task
-            $ozoJsonTask.Task.AddTask()
+            # ShouldProcess confirms; register the task, which was already checked and validated above
+            $null = $ozoJsonTask.Task.RegisterTask($false)
             # Determine if PassThru is set
             If ($PassThru.IsPresent -eq $true) {
                 # PassThru is set; return the created task
@@ -1220,12 +1230,12 @@ Function Set-OZOScheduledTask {
     )
     # Instantiate an OZOJsonTask object
     [PSCustomObject] $ozoJsonTask = ([OZOJsonTask]::new($JsonFile,$JsonString))
-    # Determine if the task exists and validates
-    If ($null -ne $ozoJsonTask -And $null -ne $ozoJsonTask.Task -And $ozoJsonTask.Task.Exists() -eq $true -And $ozoJsonTask.Task.Validates() -eq $true) {
-        # Task exists and validates; determine if ShouldProcess confirms updating it
+    # Determine if the task exists in exactly one folder and validates
+    If ($null -ne $ozoJsonTask -And $null -ne $ozoJsonTask.Task -And $null -ne $ozoJsonTask.Task.ResolveTask() -And $ozoJsonTask.Task.Validates() -eq $true) {
+        # Task exists in exactly one folder and validates; determine if ShouldProcess confirms updating it
         If ($PSCmdlet.ShouldProcess($ozoJsonTask.Task.Name, "Update scheduled task")) {
-            # ShouldProcess confirms; call UpdateTask to remove and re-add the task
-            $ozoJsonTask.Task.UpdateTask()
+            # ShouldProcess confirms; replace the task in place, which was already found and validated above
+            $null = $ozoJsonTask.Task.RegisterTask($true)
             # Determine if PassThru is set
             If ($PassThru.IsPresent -eq $true) {
                 # PassThru is set; return the updated task

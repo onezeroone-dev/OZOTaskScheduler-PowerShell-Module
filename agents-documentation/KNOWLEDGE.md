@@ -100,7 +100,7 @@ value. **Verified** against Microsoft Learn (TaskSettings.DeleteExpiredTaskAfter
 | 3 | Export's `-WhatIf` says "Remove scheduled task" | Fixed (commit 4) |
 | 4 | Silent no-ops; failures invisible to the caller | Open (decision: Write-Verbose only) |
 | 5 | `UpdateTask` removes the task before registering | Fixed (commit 8) |
-| 6 | `GetExistingTask` logs `$_` outside a Catch; repeated Get calls | Open |
+| 6 | `GetExistingTask` logs `$_` outside a Catch; repeated Get calls | Fixed (commit 9) |
 | 7 | `Validates` throws when Script and Directory are empty | Fixed (commit 5) |
 | 8 | Integration test prompts at Remove | Fixed (commit 2) |
 | 9 | AtLogon-only principal unverified | Open (lab) |
@@ -112,7 +112,7 @@ value. **Verified** against Microsoft Learn (TaskSettings.DeleteExpiredTaskAfter
 | I3 | Script path treated as a wildcard; a folder accepted as a script | Fixed (commit 5; also N5, relative paths) |
 | I4 | JSON string `"false"` becomes `$true` | Fixed (commit 5) |
 | I5 | Export encoding differs by edition; implicit JSON depth | Open |
-| I6 | `Validates()` runs twice, so warnings are logged twice | Open |
+| I6 | `Validates()` runs twice, so warnings are logged twice | Fixed (commit 9) |
 | I7 | 5.1: Export writes a single schedule as `{"value":[...],"Count":1}` | Open |
 ## Architecture and key facts
 
@@ -124,5 +124,10 @@ value. **Verified** against Microsoft Learn (TaskSettings.DeleteExpiredTaskAfter
   when one key is omitted, Task Scheduler's default applies. The two
   differ. See `Documentation/about_OZOTaskDefinition.md`. **Verified** by
   Commela from the code.
-- Tasks created from JSON always run as `SYSTEM` and always get
+- **`Set-OZOScheduledTask` replaces in place (since commit 8).** It calls
+  `Register-ScheduledTask -Force` with the task's own `TaskPath`, and never
+  unregisters. In the lab on 2026-12-03, a task's `LastRunTime` and
+  `LastTaskResult` (Get-ScheduledTaskInfo) and a custom ACE added to its
+  security descriptor (via the Schedule.Service COM object) were all
+  unchanged after `Set`. **Verified** (OZO AD lab client, 5.1).- Tasks created from JSON always run as `SYSTEM` and always get
   `StartWhenAvailable`. **Verified** by Commela from the code.

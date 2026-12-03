@@ -234,4 +234,38 @@ Describe "Regression tests" {
             $script:OZOTestTasks.Count | Should -Be 1
         }
     }
+
+    Describe "Bug 6 and I6: one lookup per read, one validation per change" {
+        It "Get-OZOScheduledTask calls Get-ScheduledTask once for an existing task" {
+            $script:OZOTestTasks.Add((New-OZOTestScheduledTask -TaskName "Example"))
+            $null = Get-OZOScheduledTask -TaskName "Example"
+            Should -Invoke Get-ScheduledTask -ModuleName OZOTaskScheduler -Times 1 -Exactly -ParameterFilter { @($TaskName)[0] -eq "Example" }
+        }
+        It "Get-OZOScheduledTask logs one error for a name that exists in more than one folder" {
+            $script:OZOTestTasks.Add((New-OZOTestScheduledTask -TaskName "Example" -TaskPath "\A\"))
+            $script:OZOTestTasks.Add((New-OZOTestScheduledTask -TaskName "Example" -TaskPath "\B\"))
+            $null = Get-OZOScheduledTask -TaskName "Example"
+            @(Get-OZOTestLogMessage -Level Error).Count | Should -Be 1
+        }
+        It "GetExistingTask() names the task in its message when the task isn't found" {
+            InModuleScope OZOTaskScheduler {
+                ([OZOTask]::new("Missing")).GetExistingTask()
+            }
+            $Messages = @(Get-OZOTestLogMessage -Level Error)
+            $Messages.Count | Should -Be 1
+            $Messages[0] | Should -Not -Match "with error \.$"
+            $Messages[0] | Should -Match "Missing"
+        }
+        It "<Command> logs a validation warning once" -ForEach @(
+            @{ Command = "New-OZOScheduledTask" }
+            @{ Command = "Set-OZOScheduledTask" }
+        ) {
+            # Create the task first for Set-OZOScheduledTask, then clear the log
+            If ($Command -eq "Set-OZOScheduledTask") { New-OZOScheduledTask -JsonString ($script:Definition | ConvertTo-Json -Depth 5 -Compress) }
+            $script:OZOTestLogger.Messages.Clear()
+            $script:Definition.AtLogon = $true
+            & $Command -JsonString ($script:Definition | ConvertTo-Json -Depth 5 -Compress)
+            @(Get-OZOTestLogMessage -Level Warning).Count | Should -Be 1
+        }
+    }
 }

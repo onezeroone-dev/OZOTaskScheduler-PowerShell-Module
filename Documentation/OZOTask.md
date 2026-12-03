@@ -77,12 +77,13 @@ This example gets the task and lists one row for each weekday it's scheduled on.
 | `DisableTask()` | Disables the task if its name exists in exactly one folder. |
 | `EnableTask()` | Enables the task if its name exists in exactly one folder. |
 | `Exists()` | Returns True if a task with this exact name is registered in any Task Scheduler folder. |
-| `GetExistingTask()` | (Hidden) Populates the properties from the registered task. |
+| `GetExistingTask()` | (Hidden) Finds the registered task by name and populates the properties from it. Logs an error if the name isn't found in exactly one folder. |
 | `FindTasks()` | (Hidden) Returns the registered tasks with this exact name, from every folder. |
 | `GetPriorityValue()` | (Hidden) Returns `Settings.Priority` as an Int32 from 0 to 10. `Normal`, a missing value and an unrecognized value all become 7. |
 | `GetRegistrationParameters()` | (Hidden) Returns a Hashtable of parameters for `Register-ScheduledTask`, built from the definition, or null if no trigger could be built. |
 | `GetSettingsParameters()` | (Hidden) Returns a Hashtable of parameters for `New-ScheduledTaskSettingsSet`. |
 | `IsResolved()` | (Hidden) Returns True if the task was found by name in exactly one folder when the object was created. The functions use it to decide whether to act on the task. |
+| `PopulateFromTask(Object)` | (Hidden) Populates the properties from a task object returned by `Get-ScheduledTask`. |
 | `RegisterTask(Boolean)` | (Hidden) Registers the task and returns True on success. When the argument is True, it replaces an existing task in place, in its folder (`TaskPath`). |
 | `RemoveTask()` | Disables and unregisters the task if its name exists in exactly one folder, without prompting. |
 | `ResolveTask()` | (Hidden) Returns the registered task when its name exists in exactly one folder, and sets `TaskPath`. Logs an error and returns null when the name exists in more than one folder. |
