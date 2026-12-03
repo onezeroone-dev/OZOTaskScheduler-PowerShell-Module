@@ -84,4 +84,73 @@ Describe "Regression tests" {
             $Call.Arguments[1].Value | Should -BeExactly "Export scheduled task"
         }
     }
+
+    Describe "Bug 7: validation logs a missing Script instead of throwing" {
+        It "logs the error and registers nothing when Script and Directory are both empty" {
+            $script:Definition.Script = ""
+            { New-OZOScheduledTask -JsonString ($script:Definition | ConvertTo-Json -Depth 5 -Compress) -ErrorAction Stop } | Should -Not -Throw
+            Get-OZOTestLogMessage -Level Error | Should -Contain "Example Script value is missing."
+            Should -Invoke Register-ScheduledTask -ModuleName OZOTaskScheduler -Times 0 -Exactly
+        }
+    }
+
+    Describe "I1: a Settings block without Compatibility is accepted" {
+        It "registers the task with Compatibility Win8" {
+            $script:Definition | Add-Member -NotePropertyName Settings -NotePropertyValue ([PSCustomObject]@{ Hidden = $true })
+            { New-OZOScheduledTask -JsonString ($script:Definition | ConvertTo-Json -Depth 5 -Compress) -ErrorAction Stop } | Should -Not -Throw
+            $script:OZOTestTasks.Count | Should -Be 1
+            [String]$script:OZOTestTasks[0].Settings.Compatibility | Should -Be "Win8"
+            $script:OZOTestTasks[0].Settings.Hidden | Should -BeTrue
+        }
+    }
+
+    Describe "I3: script paths are literal paths to a file" {
+        It "accepts a script in a folder whose name contains wildcard characters" {
+            $Folder = Join-Path -Path $TestDrive -ChildPath "[Prod]"
+            # Create the folder and file with .NET, which never treats brackets as wildcards
+            $null = [System.IO.Directory]::CreateDirectory($Folder)
+            $script:Definition.Script = Join-Path -Path $Folder -ChildPath "Example.ps1"
+            [System.IO.File]::WriteAllText($script:Definition.Script, "")
+            New-OZOScheduledTask -JsonString ($script:Definition | ConvertTo-Json -Depth 5 -Compress)
+            $script:OZOTestTasks.Count | Should -Be 1
+            $script:OZOTestTasks[0].Actions[0].WorkingDirectory | Should -Be $Folder
+        }
+        It "rejects a folder as the script" {
+            $script:Definition.Script = [String]$TestDrive
+            New-OZOScheduledTask -JsonString ($script:Definition | ConvertTo-Json -Depth 5 -Compress)
+            Should -Invoke Register-ScheduledTask -ModuleName OZOTaskScheduler -Times 0 -Exactly
+            (Get-OZOTestLogMessage -Level Error) -join "`n" | Should -Match "is a folder, not a file"
+        }
+        It "registers a relative script path as a full path" {
+            Push-Location -LiteralPath $TestDrive
+            Try {
+                $script:Definition.Script = ".\Example.ps1"
+                New-OZOScheduledTask -JsonString ($script:Definition | ConvertTo-Json -Depth 5 -Compress)
+            } Finally {
+                Pop-Location
+            }
+            $script:OZOTestTasks[0].Actions[0].Arguments | Should -Match ([Regex]::Escape('-File "' + $script:Script + '"'))
+        }
+    }
+
+    Describe "I4: Boolean keys accept the strings true and false" {
+        It "creates an enabled task for ""Disabled"":""false""" {
+            $Json = ($script:Definition | ConvertTo-Json -Depth 5 -Compress).Replace('"Disabled":false', '"Disabled":"false"')
+            New-OZOScheduledTask -JsonString $Json
+            $script:OZOTestTasks[0].Settings.Enabled | Should -BeTrue
+        }
+        It "reads ""AtReboot"":""False"" as false" {
+            $script:Definition.Scheduled = $true
+            $script:Definition.Schedules = @([PSCustomObject]@{ WeekDay = "Monday"; StartTime = "8:00 AM"; RandomDelay = 0 })
+            $Json = ($script:Definition | ConvertTo-Json -Depth 5 -Compress).Replace('"AtReboot":true', '"AtReboot":"False"')
+            New-OZOScheduledTask -JsonString $Json
+            @($script:OZOTestTasks[0].Triggers | Where-Object { $_.CimClass.CimClassName -eq "MSFT_TaskBootTrigger" }).Count | Should -Be 0
+        }
+        It "warns about any other string and keeps the earlier conversion" {
+            $Json = ($script:Definition | ConvertTo-Json -Depth 5 -Compress).Replace('"Disabled":false', '"Disabled":"yes"')
+            New-OZOScheduledTask -JsonString $Json
+            $script:OZOTestTasks[0].Settings.Enabled | Should -BeFalse
+            (Get-OZOTestLogMessage -Level Warning) -join "`n" | Should -Match "Disabled value 'yes' is not true or false"
+        }
+    }
 }

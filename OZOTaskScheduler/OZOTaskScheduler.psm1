@@ -168,13 +168,23 @@ Class OZOTask {
                 $this.ozoLogger.Write(($this.Name + " Script value is missing."),"Error")
                 $Return = $false
             } Else {
-                # Determine if the script exists
-                If ([Boolean](Test-Path -Path $this.Script) -eq $true) {
-                    # Script exists; determine if Directory is null or empty
+                # Determine if the script is a file; the path is literal, so wildcard characters in it are ordinary characters
+                If ((Test-Path -LiteralPath $this.Script -PathType Leaf) -eq $true) {
+                    # Script is a file; determine if the path is relative
+                    If ([System.IO.Path]::IsPathRooted($this.Script) -eq $false) {
+                        # Path is relative; replace it with the full path, because a task doesn't run in the current folder
+                        $this.Script = (Resolve-Path -LiteralPath $this.Script).ProviderPath
+                    }
+                    # Determine if Directory is null or empty
                     If ([String]::IsNullOrEmpty($this.Directory)) {
                         # Directory is null or empty; set to parent of script
                         $this.Directory = (Split-Path -Path $this.Script -Parent)
                     }
+                # ElseIf determine if the script is a folder
+                } ElseIf ((Test-Path -LiteralPath $this.Script -PathType Container) -eq $true) {
+                    # Script is a folder; log an error
+                    $this.ozoLogger.Write(($this.Name + " Script value '" + $this.Script + "' is a folder, not a file."),"Error")
+                    $Return = $false
                 } Else {
                     # Script does not exist; log an error
                     $this.ozoLogger.Write(($this.Name + " script does not exist."),"Error")
@@ -233,10 +243,10 @@ Class OZOTask {
                     WakeToRun                     = $false
                 }
             }
-            # Determine if Compatibility is not found in Compatibilities
+            # Determine if Compatibility is missing or not found in Compatibilities
             If ($this.Compatibilities -NotContains $this.Settings.Compatibility) {
-                # Compatibility is not found in Compatibilities; set it to Win8
-                $this.Settings.Compatibility = "Win8"
+                # Compatibility is missing or not found in Compatibilities; set it to Win8, adding the key if the Settings object doesn't have it
+                $this.Settings | Add-Member -NotePropertyName "Compatibility" -NotePropertyValue "Win8" -Force
             }
             # Determine if MultipleInstances is set and not found in MultipleInstancesValues
             If ([String]::IsNullOrEmpty($this.Settings.MultipleInstances) -eq $false -And $this.MultipleInstancesValues -NotContains $this.Settings.MultipleInstances) {
@@ -244,9 +254,9 @@ Class OZOTask {
                 $this.ozoLogger.Write(($this.Name + " Settings.MultipleInstances value '" + $this.Settings.MultipleInstances + "' is not supported and will be ignored."), "Warning")
                 $this.Settings.MultipleInstances = $null
             }
-            # Determine if Directory is null or empty
-            If ([String]::IsNullOrEmpty($this.Directory)) {
-                # Directory is null or empty; set to parent of script
+            # Determine if Directory is null or empty and Script is set
+            If ([String]::IsNullOrEmpty($this.Directory) -And [String]::IsNullOrEmpty($this.Script) -eq $false) {
+                # Directory is null or empty and Script is set; set Directory to the parent of the script
                 $this.Directory = (Split-Path -Path $this.Script -Parent)
             }
         }
@@ -579,7 +589,7 @@ Class OZOTask {
             # Task does not exist and is valid; build the action, settings and triggers
             ## ACTION PARAMETERS
             # Determine if the script is a PowerShell script
-            If ((Get-Item -Path $this.Script).Extension -eq ".ps1") {
+            If ([System.IO.Path]::GetExtension($this.Script) -eq ".ps1") {
                 # Script is PowerShell; set action parameters for powershell.exe
                 $actionParameters = @{
                     Execute = 'powershell.exe'
@@ -770,18 +780,34 @@ Class OZOJsonTask {
                     $this.Json.Script,
                     $this.Json.Parameters,
                     $this.Json.Directory,
-                    $this.Json.Disabled,
+                    $this.ConvertToBoolean($this.Json.Disabled,"Disabled"),
                     $this.Json.Settings,
                     "SYSTEM",
-                    $this.Json.AtLogon,
-                    $this.Json.AtReboot,
-                    $this.Json.Once,
+                    $this.ConvertToBoolean($this.Json.AtLogon,"AtLogon"),
+                    $this.ConvertToBoolean($this.Json.AtReboot,"AtReboot"),
+                    $this.ConvertToBoolean($this.Json.Once,"Once"),
                     $this.Json.OnceDateTime,
-                    $this.Json.Scheduled,
+                    $this.ConvertToBoolean($this.Json.Scheduled,"Scheduled"),
                     $this.Json.Schedules
                 )
             }
         }
+    }
+    # METHODS: ConvertToBoolean method
+    Hidden [Boolean] ConvertToBoolean([Object]$Value,[String]$Key) {
+        # Determine if Value is null, a Boolean or a number
+        If ($null -eq $Value -Or $Value -is [Boolean] -Or $Value -is [ValueType]) {
+            # Value is null, a Boolean or a number; convert it as earlier versions did
+            return [Boolean]$Value
+        }
+        # Determine if Value is the string "true" or "false", in any case
+        If (@("true","false") -Contains ([String]$Value).Trim()) {
+            # Value is "true" or "false"; return the matching Boolean
+            return (([String]$Value).Trim() -eq "true")
+        }
+        # Value is some other string; log a warning and convert it as earlier versions did, where any non-empty string is true
+        $this.ozoLogger.Write(($this.Json.Name + " " + $Key + " value '" + $Value + "' is not true or false; using " + [Boolean]$Value + "."),"Warning")
+        return [Boolean]$Value
     }
     # METHODS: ValidateConfiguration method
     Hidden [Boolean] ValidateConfiguration($JsonFile,$JsonString) {

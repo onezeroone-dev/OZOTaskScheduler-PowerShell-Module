@@ -101,16 +101,16 @@ value. **Verified** against Microsoft Learn (TaskSettings.DeleteExpiredTaskAfter
 | 4 | Silent no-ops; failures invisible to the caller | Open (decision: Write-Verbose only) |
 | 5 | `UpdateTask` removes the task before registering | Open |
 | 6 | `GetExistingTask` logs `$_` outside a Catch; repeated Get calls | Open |
-| 7 | `Validates` throws when Script and Directory are empty | Open |
+| 7 | `Validates` throws when Script and Directory are empty | Fixed (commit 5) |
 | 8 | Integration test prompts at Remove | Fixed (commit 2) |
 | 9 | AtLogon-only principal unverified | Open (lab) |
 | 10 | Past OnceDateTime blocks Set | Open (decision: warn and skip) |
 | 11 | Style nits; unused `OZO` in RequiredModules | Open |
 | C1 | `TaskName` is a wildcard and matches every folder (Critical) | Fixed (commit 3) |
-| I1 | A `Settings` block without `Compatibility` throws | Open |
+| I1 | A `Settings` block without `Compatibility` throws | Fixed (commit 5) |
 | I2 | Weekly `StartTime` read back in the current culture (5.1 de-DE: 8 PM becomes 8 AM) | Open |
-| I3 | Script path treated as a wildcard; a folder accepted as a script | Open |
-| I4 | JSON string `"false"` becomes `$true` | Open |
+| I3 | Script path treated as a wildcard; a folder accepted as a script | Fixed (commit 5; also N5, relative paths) |
+| I4 | JSON string `"false"` becomes `$true` | Fixed (commit 5) |
 | I5 | Export encoding differs by edition; implicit JSON depth | Open |
 | I6 | `Validates()` runs twice, so warnings are logged twice | Open |
 | I7 | 5.1: Export writes a single schedule as `{"value":[...],"Count":1}` | Open |

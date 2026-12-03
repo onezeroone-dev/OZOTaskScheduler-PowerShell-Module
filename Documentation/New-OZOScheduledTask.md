@@ -244,7 +244,6 @@ The following are bugs, not intended behaviour. Do not rely on them; they may ch
 
 - If a task with the same name already exists, the function makes no change and logs nothing.
 - When a definition sets both `AtLogon` and `AtReboot`, neither a logon trigger nor a startup trigger is created. If those are the only two triggers, no task is created and the error "No triggers were defined." is logged.
-- If both `Script` and `Directory` are empty, validation may stop with a terminating error instead of logging that `Script` is missing. This hasn't been confirmed by a test yet.
 
 ## Related Links
 
