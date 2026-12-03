@@ -2,57 +2,75 @@
 
 Last handoff: 2026-12-03
 
-The documentation pass is merged into `main` (squash-merged by the human on
-2026-12-03 as "documentation; no release"). Commela rebuilt the README,
-every `Documentation/` page and every comment and help block in Microsoft
-Learn style, and added `Documentation/about_OZOTaskDefinition.md`. A token
-comparison against version 1.0.1 shows no logic change. There was no
-version bump; the CHANGELOG has an "Unreleased" entry. This repo's `main` is
-now the reference Commela copies for other OZO repos. The code has known
-bugs and **no unit test suite**; that work is next, with Pshelly.
+Version **1.1.0** is ready on branch `pshelly/unit-tests-and-fixes` and is
+waiting for the human to open or review the pull request and squash-merge
+it. The branch carries the
+[unit-tests-and-fixes plan](plans/ozotaskscheduler-powershell-module-unit-tests-and-fixes-plan-1.md)
+and its follow-ups:
+
+- a Pester unit suite;
+- fixes for all 11 known bugs, the Critical wildcard-name bug C1, I1-I7, D1,
+  bug 9 (AtLogon-only tasks run as the user who logs on) and bug 9b (a
+  second user's AtLogon run is no longer skipped), each with a regression
+  test that failed on the old code;
+- PowerShell 7 support;
+- Commela's docs reviews after each change.
+
+Per-bug status is in [KNOWLEDGE.md](KNOWLEDGE.md#code-bugs-status). The
+milestones are in [PLAN.md](PLAN.md): M1 to M5 are done and M6 (the
+release) is in progress.
+
+## Test results (2026-12-03, final code)
+
+- **Unit suite:** 152 passed, 0 failed, unelevated, in PowerShell 7.6.10 and
+  Windows PowerShell 5.1 (Pester 6.2.0). Run by the consultant after
+  Commela's last commit.
+- **Integration test:** passed in the OZO AD lab client under PowerShell
+  7.7.0 and Windows PowerShell 5.1.26100.9711. No leftover tasks.
+- **Lab proofs:**
+  - AtLogon-only tasks run as non-admin `CONTOSO\gkaplan`, unelevated.
+  - With two concurrent real logons (gkaplan, then `CONTOSO\bwalter`), both
+    users got overlapping runs. Before the bug 9b fix, the second user's run
+    was skipped (event 322).
+  - Set replaces a task in place, keeping its history and permissions.
+- **Static checks:** PSScriptAnalyzer clean with the repo settings; parser
+  clean; `Test-ModuleManifest` reports 1.1.0, Desktop and Core.
 
 ## Blocker
 
-None. The code work waits until the human schedules Pshelly.
+None. The rest is the human's: merge, release, signing and publishing.
 
 ## Next steps
 
-1. **Pshelly, first:** the integration test fails on `main`, as it did on
-   version 1.0.1 (see
-   [KNOWLEDGE.md: Pre-existing test failure](KNOWLEDGE.md#pre-existing-test-failure)).
-   Decide whether the test or the code is wrong for `DeleteExpiredTaskAfter`
-   = `PT0S`, fix it, and get the test passing in the OZO AD lab. The
-   procedure for running it there is under "Environment and commands" in
-   KNOWLEDGE.md.
-2. **Pshelly:** propose and build a Pester unit test suite that mocks the
-   ScheduledTasks cmdlets and OZOLogger, so it runs unelevated on a dev
-   machine. This is a **critical** gap under the testing standard. Keep the
-   integration test as the separate, run-on-request set.
-3. **Pshelly:** work through the 11
-   [known code bugs](KNOWLEDGE.md#known-code-bugs-for-pshelly), each with a
-   test that fails before the fix. Also review the module yourself; Commela
-   only looked at code while documenting it, so expect more.
-4. After each fix, update the help, the `Documentation/` page and remove the
-   matching *Known issues* note (see the project handoff rules in
-   [README.md](README.md#project-handoff-rules)), and have Commela check it.
-5. Test on PowerShell 7 before the README claims 7 support. Run the unit
-   suite locally (the workstation has PowerShell 7.6). The lab VMs have
-   only 5.1, so use the lab for 7 only if the integration test needs it,
-   and ask the human to install 7 there.
+1. **The human** reviews the pull request for `pshelly/unit-tests-and-fixes`
+   and squash-merges it. The consultant drafted the squash message in the
+   session; if it's lost, summarise the CHANGELOG 1.1.0 rows.
+2. **The human** creates the GitHub release 1.1.0 from `main`, signs the
+   module and publishes it to the PowerShell Gallery. Then mark PLAN M6
+   done, with the date and the Gallery version as evidence.
+3. **After the release:** delete the merged branch, and check that
+   `Install-Module OZOTaskScheduler -RequiredVersion 1.1.0` no longer pulls
+   in the `OZO` module.
+4. **Later, optional:**
+   - D3: a not-found name logs two errors. It's minor; see
+     [KNOWLEDGE.md](KNOWLEDGE.md#open-code-issues-found-by-commela-2026-12-03-d1-fixed).
+   - 2.0.0: real `Write-Error` that honours `-ErrorAction` (bug 4
+     follow-up, D2).
+   - A CI job for the unit suite.
+5. **Lab:** the Windows 11 client evaluation expires 2026-12-27, and the
+   human plans to rebuild the lab soon. Expired domain passwords (21 users)
+   should be fixed in the OZO-AD-Lab build; see the lab file. Lab
+   credentials come only from the write-up's Architecture page.
 
 ## Done but unverified
 
-- The `### Default (Default)` heading for single-parameter-set Syntax
-  sections is a guess; not checked against a Microsoft Learn page.
-- The `WhatIf` example outputs on the Disable, Enable, New and Remove pages
-  were built from the `ShouldProcess` arguments, not captured from a run.
-- Which account an AtLogon-only task runs as (bug 9) is unverified.
+- A user who logs on after another user's run has finished got a run even
+  before the bug 9b fix (inferred: `IgnoreNew` applies only while an
+  instance is running).
+- The `### Default (Default)` Syntax heading and the `WhatIf` example
+  outputs on the docs pages (carried over from the docs pass).
 
 ## Open questions
 
-- Is the `OZO` module really needed in `RequiredModules`? Commela found no
-  call into it from the .psm1.
-- Version number for the next Gallery release that ships the new help.
-- The OZO AD lab's Windows 11 client evaluation expires 2026-12-27. If the
-  Pshelly session falls after that, the human rebuilds the lab first (see
-  `~/Git/Orchestrator/claude/labs/ozo-ad-lab.md`).
+- Add a `windows-latest` GitHub Actions job for the unit suite?
+- When to plan 2.0.0 (error-stream redesign, D2)?

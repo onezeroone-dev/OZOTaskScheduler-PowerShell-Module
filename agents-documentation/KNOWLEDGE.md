@@ -82,10 +82,10 @@ Bugs 1-11 were found by Commela on 2026-12-03 while documenting (line
 numbers refer to version 1.0.1,
 `git show 5c175d4:OZOTaskScheduler/OZOTaskScheduler.psm1`). C1, I1-I7 and
 N1-N6 were found by Pshelly in the review on 2026-12-03 (see the plan in
-`plans/`). The user-facing ones are described under *Known issues* on the
-relevant `Documentation/` pages until they're fixed. Each fix commit on
-branch `pshelly/unit-tests-and-fixes` adds a unit test that failed before
-the fix.
+`plans/`). "Commit N" in the table means step N of that plan. All are fixed
+or settled on branch `pshelly/unit-tests-and-fixes`, so no *Known issues*
+notes remain in `Documentation/`. Each fix has a regression test in
+`Tests/Unit/Regression.Tests.ps1` (one `Describe` per item).
 
 The integration test's PT0S failure (line 119) was the test's fault, not
 the code's: Task Scheduler reads `DeleteExpiredTaskAfter` = `PT0S` as
@@ -103,7 +103,7 @@ value. **Verified** against Microsoft Learn (TaskSettings.DeleteExpiredTaskAfter
 | 6 | `GetExistingTask` logs `$_` outside a Catch; repeated Get calls | Fixed (commit 9) |
 | 7 | `Validates` throws when Script and Directory are empty | Fixed (commit 5) |
 | 8 | Integration test prompts at Remove | Fixed (commit 2) |
-| 9 | AtLogon-only principal unverified | Verified and documented (commit 13); whether to set a principal is still the human's decision |
+| 9 | AtLogon-only principal, and a second user's run | Fixed: explicit Users-group principal (`S-1-5-32-545`, `Limited`) in `fc3c4de`; `MultipleInstances` = `Parallel` for AtLogon-only tasks unless `Settings` sets it in `f628903` (bug 9b). Both approved by the human and verified in the lab with real logons by non-admin users, including two concurrent sessions |
 | 10 | Past OnceDateTime blocks Set | Fixed (commit 12): warn and skip, as decided; still rejected when Once is the only weekly/one-time/startup trigger |
 | 11 | Style nits; unused `OZO` in RequiredModules | Fixed (commit 14): `return` lowercase, `CmdletBinding`, no trailing whitespace, PascalCase locals, single space in the action argument (N3), `OZO` removed |
 | C1 | `TaskName` is a wildcard and matches every folder (Critical) | Fixed (commit 3) |
@@ -114,6 +114,41 @@ value. **Verified** against Microsoft Learn (TaskSettings.DeleteExpiredTaskAfter
 | I5 | Export encoding differs by edition; implicit JSON depth | Fixed (commit 10) |
 | I6 | `Validates()` runs twice, so warnings are logged twice | Fixed (commit 9) |
 | I7 | 5.1: Export writes a single schedule as `{"value":[...],"Count":1}` | Fixed (commit 10) |
+
+### Open code issues (found by Commela, 2026-12-03; D1 fixed)
+
+- **D1: Export reports success after a failed write. Fixed** (Pshelly,
+  2026-12-03, commit "save commit: D1 ..."). The write now happens in the
+  hidden `OZOTask.WriteJsonFile()`, which returns the error record instead
+  of throwing; Export then writes the failure verbose message, logs an
+  OZOLogger error and re-emits the original record with
+  `WriteError`, so `-ErrorAction Stop` still throws the same
+  `MethodInvocationException`. Catching in the class method keeps the
+  error to one `-ErrorVariable` entry (a `try`/`catch` in the function
+  itself records it twice). Before the fix, the write error was a
+  statement-terminating method error, so `-ErrorAction SilentlyContinue`
+  didn't contain it when the caller's scope had
+  `ErrorActionPreference` Stop (as in Pester). **Verified** (unit tests,
+  pwsh 7 and 5.1).
+- **D2: a global `$ErrorActionPreference = 'Stop'` breaks the methods.**
+  OZOLogger's `Write-Error` then becomes terminating, so the first logged
+  error aborts `Validates()` or a `Catch` block part-way through.
+  **Inferred** from Commela's OZOLogger tests; the README Logging section
+  mentions it. Belongs to a 2.0.0 logging redesign.
+- **D3: a not-found or ambiguous name logs two errors.** `GetExistingTask()`
+  logs its own error after `ResolveTask()` has already logged one. Minor.
+  **Inferred** from the code.
+
+### How OZOLogger errors behave (OZOLogger 1.1.0)
+
+OZOLogger calls `Write-Error` and `Write-Warning` only when
+`[Environment]::UserInteractive` is true, which includes a non-interactive
+`pwsh -File` run from a console. The caller's `-ErrorAction`,
+`-ErrorVariable` and `try`/`catch` with `-ErrorAction Stop` don't see these
+errors; `2>$null` hides them; a global `$ErrorActionPreference = 'Stop'`
+makes them terminating. Services and SYSTEM tasks get only the event log.
+**Verified** (Commela, pwsh 7 and 5.1, 2026-12-03).
+
 ## Architecture and key facts
 
 - Public functions: Disable-, Enable-, Export-, Get-, New-, Remove- and
@@ -130,17 +165,34 @@ value. **Verified** against Microsoft Learn (TaskSettings.DeleteExpiredTaskAfter
   `LastTaskResult` (Get-ScheduledTaskInfo) and a custom ACE added to its
   security descriptor (via the Schedule.Service COM object) were all
   unchanged after `Set`. **Verified** (OZO AD lab client, 5.1).
-- **AtLogon-only tasks (bug 9).** Registered without `-User`, so Task
-  Scheduler uses the registering account: in the lab on 2026-12-03, as
-  `CONTOSO\Administrator` from an elevated session, the task got
-  `Principal.UserId` = Administrator (SID ...-500), `LogonType`
-  `InteractiveToken` ("Run only when user is logged on"), `RunLevel`
-  `Limited`, and a `LogonTrigger` with no `UserId` (any user's logon).
-  **Verified**. Consequence: it fires at any user's logon but runs as the
-  registering admin, only while that admin is logged on, not as the user who
-  logged on. **Inferred** (no second-user logon was tested). Setting an
-  explicit principal (for example `GroupId` BUILTIN\Users, `LogonType`
-  Interactive) is an open decision for the human.
+- **AtLogon-only tasks (bug 9, fixed).** Registered with
+  `New-ScheduledTaskPrincipal -GroupId "S-1-5-32-545" -RunLevel Limited` (the
+  Users group by SID, so it works in any Windows language). In the lab on
+  2026-12-03: the task XML holds `<GroupId>S-1-5-32-545</GroupId>`, and
+  `Get-ScheduledTask` shows `LogonType` Group, `RunLevel` Limited and no
+  `UserId`. When the non-admin `CONTOSO\gkaplan` logged on at the console,
+  Task Scheduler logged "launched ... due to user CONTOSO\gkaplan logon" and
+  "started ... for user CONTOSO\gkaplan"; the task's `whoami.exe` wrote
+  `contoso\gkaplan` at Medium integrity (S-1-16-8192), with no Administrators
+  group, and the result was 0. **Verified** (real interactive logon via
+  one-time autologon; Windows PowerShell 5.1). Before the fix, the task ran as
+  the registering account (`InteractiveToken`), only while that account was
+  logged on. `New-ScheduledTaskPrincipal` shows `GroupId` as the localized
+  name ("Users"), so tests compare by translated SID.
+- **Two users and an AtLogon-only task (bug 9b, fixed).** Instances are
+  counted per task, not per user. In the lab on 2026-12-03, with the module
+  default `MultipleInstances` = `IgnoreNew`, gkaplan's run (150 s) started at
+  22:56:23; bwalter logged on at 22:56:52 while gkaplan stayed logged on
+  (disconnected), and Task Scheduler logged event 322 "did not launch ...
+  because instance ... of the same task is already running": bwalter got no
+  run. **Verified**. After the fix (`Parallel` unless `Settings` sets
+  `MultipleInstances`), the same scenario gave two overlapping instances:
+  gkaplan 23:01:38-23:04:16 as `contoso\gkaplan`, bwalter 23:01:51-23:04:24
+  as `contoso\bwalter`, two event 119/100 pairs, no 322. **Verified**
+  (Windows PowerShell 5.1 on the client). The two concurrent sessions were
+  real console logons: autologon as A at boot, then autologon set to B with
+  `ForceAutoLogon` = 1 and A's session disconnected with `tsdiscon`, so
+  Winlogon logged B on in a new console session (see the lab file).
 - Tasks created from JSON with a `Scheduled`, `Once` or `AtReboot` trigger
   run as `SYSTEM`, and every task gets
   `StartWhenAvailable`. **Verified** by Commela from the code.

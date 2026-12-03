@@ -54,3 +54,84 @@
 - **Why:** the newest commit may be another agent's unfinished work, and the
   local checkout may be on someone else's branch. `main` holds only reviewed,
   merged work.
+
+## 2026-12-03: Pshelly's fix plan: four behaviour decisions
+
+The human chose each recommended option:
+
+- **C1 (wildcard task names):** match names literally; if a name exists in
+  more than one folder, log an error and do nothing. Alternative: restrict
+  the module to the root folder `\` (would break callers using subfolders).
+- **Bug 4 (errors):** `Write-Verbose` at every no-op and failure, fully
+  compatible. Alternatives: an opt-in switch on all 7 functions, or real
+  `Write-Error` honouring `-ErrorAction` (breaking, so 2.0.0). **Revisit**
+  for 2.0.0.
+- **Bug 10 (past OnceDateTime):** warn and skip the Once trigger when a
+  weekly or startup trigger remains; still reject when Once is the only one.
+  Alternative: keep rejecting the whole definition.
+- **`OZO` in `RequiredModules`:** removed; nothing calls it. Risk: anyone who
+  relied on it being installed as a side effect. Recorded in the CHANGELOG.
+- **Bug 1:** AtLogon + AtReboot now registers the startup trigger (it used
+  to register nothing). Confirmed by the human.
+- **Why:** fix real bugs while keeping the published module compatible;
+  each visible change is a bug fix or approved.
+
+## 2026-12-03: Unit tests load the module without `#Requires`
+
+- **Decision:** `Tests/Support/Import-OZOTaskSchedulerUnderTest.ps1` strips
+  only the `#Requires -RunAsAdministrator` line and imports the rest as a
+  dynamic module; a test guards that the line stays in the .psm1.
+- **Alternative:** replace `#Requires` with a runtime elevation check.
+- **Why:** that would change what happens on an unelevated import of a
+  published module.
+
+## 2026-12-03: Code style: lowercase `return`, `break`, `throw`
+
+- **Decision:** lowercase flow keywords with capitalised block keywords
+  (`If`, `Try`, `ForEach`), enforced by a check in `Module.Tests.ps1`.
+- **Why:** it was already the majority in `main`, and Commela confirmed it
+  matches the house style guide's own examples.
+
+
+## 2026-12-03: Bug 9: AtLogon-only tasks run as the user who logs on
+
+- **Decision:** register AtLogon-only tasks with the principal GroupId
+  `S-1-5-32-545` (BUILTIN\Users, by SID so it works in any Windows
+  language), LogonType Group, RunLevel Limited. Tasks with other triggers
+  still run as SYSTEM. Existing tasks keep their old principal until
+  `Set-OZOScheduledTask` replaces them.
+- **Alternative:** keep the old behaviour (the registering admin, only while
+  that admin is logged on) and document it.
+- **Why:** the old behaviour almost never matches what a script author
+  means by "run at logon"; the human agreed with the consultant's lean.
+  Verified in the lab with a non-admin user at a real logon.
+- **Revisit if:** someone needs an AtLogon task elevated or for one user.
+
+## 2026-12-03: Bug 9b: AtLogon-only tasks default to `MultipleInstances` Parallel
+
+- **Decision:** when an AtLogon-only task's definition doesn't set
+  `MultipleInstances` itself, the module uses `Parallel`. An explicit value
+  (including `IgnoreNew` or `Queue`) is respected.
+- **Why:** the lab proved that with the Users-group principal, Task
+  Scheduler counts instances per task, not per user. With `IgnoreNew`, a
+  second user who logs on during the first user's run gets no run (event
+  322). The human pre-approved fixing it if the test showed this.
+- **Alternative:** document the skip and leave the default.
+
+## 2026-12-03: Release 1.1.0 with PowerShell 7 support
+
+- **Decision:** version 1.1.0 (the human's choice, from Pshelly's
+  suggestion); `CompatiblePSEditions` Desktop and Core, `PowerShellVersion`
+  still 5.1.
+- **Why:** C1, bug 2 and bug 9/9b change visible behaviour, so it's more
+  than a patch, but nothing removes or renames a public command or
+  parameter, so it's not 2.0.0.
+
+## 2026-12-03: README Logging wording left general
+
+- **Decision:** the README says an OZOLogger error under
+  `$ErrorActionPreference = 'Stop'` stops the function, without noting
+  Export's write-failure path, which carries on to report the write error.
+- **Why:** accurate for every other case; spelling out the exception adds
+  noise. The human left it to the consultant's judgement.
+- **Revisit if:** a user is confused by Export's behaviour under `Stop`.
