@@ -232,7 +232,6 @@ The following are bugs, not intended behaviour. Do not rely on them; they may ch
 
 - The existing task is removed before the new definition is registered. If registration then fails, the original task is gone.
 - If no task with the specified name exists, the function makes no change and logs nothing.
-- When a definition sets both `AtLogon` and `AtReboot`, neither a logon trigger nor a startup trigger is created. If those are the only two triggers, no task is created and the error "No triggers were defined." is logged.
 
 ## Related Links
 

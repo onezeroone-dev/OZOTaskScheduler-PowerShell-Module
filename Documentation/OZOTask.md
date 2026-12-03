@@ -35,7 +35,7 @@ This example gets the task and lists one row for each weekday it's scheduled on.
 
 - When you create an `OZOTask` by name, the constructor reads the registered task, if there is one, into the object's properties. Only the first action, and weekly, one-time, startup and logon triggers, are read; other trigger types are skipped with a warning. `User` isn't read yet.
 - `Validates()` checks the definition and also fills gaps in it: it replaces a relative `Script` path with the full path, sets `Directory` to the script's folder when it's empty, applies the default `Settings` when `Settings` is null, sets a missing or unknown `Compatibility` to `Win8`, and clears an unsupported `MultipleInstances`. `Script` is treated as a literal path, so wildcard characters in it are ordinary characters, and it must be a file, not a folder.
-- `AddTask()` runs `.ps1` scripts with `powershell.exe` and all other files with `cmd.exe`. Tasks with `Scheduled`, `Once` or `AtReboot` triggers run as `User`. A task with only an `AtLogon` trigger is registered without a user. When `AtLogon` is combined with `Scheduled` or `Once`, the logon trigger isn't created.
+- `AddTask()` runs `.ps1` scripts with `powershell.exe` and all other files with `cmd.exe`. Tasks with `Scheduled`, `Once` or `AtReboot` triggers run as `User`. A task with only an `AtLogon` trigger is registered without a user. When `AtLogon` is combined with `Scheduled`, `Once` or `AtReboot`, the logon trigger isn't created; the other triggers are.
 - The task name is matched literally; wildcard characters aren't supported. `Exists()` looks in every Task Scheduler folder. `DisableTask()`, `EnableTask()` and `RemoveTask()`, and reading a task by name, act only when the name exists in exactly one folder; when it exists in more than one, they log an error and change nothing.
 - Errors and warnings are written through OZOLogger, not to the PowerShell error stream.
 
@@ -86,7 +86,6 @@ This example gets the task and lists one row for each weekday it's scheduled on.
 
 The following are bugs, not intended behaviour. Do not rely on them; they may change in a future version.
 
-- When `AtLogon` and `AtReboot` are both true, `AddTask()` creates neither a logon trigger nor a startup trigger.
 - `UpdateTask()` removes the task before registering the new definition. If registration fails, the original task is gone.
 
 ## Related Links

@@ -153,4 +153,28 @@ Describe "Regression tests" {
             (Get-OZOTestLogMessage -Level Warning) -join "`n" | Should -Match "Disabled value 'yes' is not true or false"
         }
     }
+
+    Describe "Bug 1: AtLogon combined with AtReboot keeps the startup trigger" {
+        BeforeEach {
+            $script:Definition.AtLogon = $true
+            $script:Definition.AtReboot = $true
+        }
+        It "registers a task with a startup trigger, running as SYSTEM, when AtLogon and AtReboot are the only triggers" {
+            New-OZOScheduledTask -JsonString ($script:Definition | ConvertTo-Json -Depth 5 -Compress)
+            $script:OZOTestTasks.Count | Should -Be 1
+            @($script:OZOTestTasks[0].Triggers | Where-Object { $_.CimClass.CimClassName -eq "MSFT_TaskBootTrigger" }).Count | Should -Be 1
+            @($script:OZOTestTasks[0].Triggers | Where-Object { $_.CimClass.CimClassName -eq "MSFT_TaskLogonTrigger" }).Count | Should -Be 0
+            $script:OZOTestTasks[0].Principal.UserId | Should -Be "SYSTEM"
+        }
+        It "keeps the startup trigger when Scheduled is also set" {
+            $script:Definition.Scheduled = $true
+            $script:Definition.Schedules = @([PSCustomObject]@{ WeekDay = "Monday"; StartTime = "8:00 AM"; RandomDelay = 0 })
+            New-OZOScheduledTask -JsonString ($script:Definition | ConvertTo-Json -Depth 5 -Compress)
+            @($script:OZOTestTasks[0].Triggers | Where-Object { $_.CimClass.CimClassName -eq "MSFT_TaskBootTrigger" }).Count | Should -Be 1
+        }
+        It "warns that the logon trigger won't be created" {
+            New-OZOScheduledTask -JsonString ($script:Definition | ConvertTo-Json -Depth 5 -Compress)
+            (Get-OZOTestLogMessage -Level Warning) -join "`n" | Should -Match "the logon trigger won't be created"
+        }
+    }
 }

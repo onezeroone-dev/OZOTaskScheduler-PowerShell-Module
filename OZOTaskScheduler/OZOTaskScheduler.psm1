@@ -217,8 +217,8 @@ Class OZOTask {
             }
             # Determine if AtLogon is set and any other trigger is set
             If ($this.AtLogon -eq $true -And ($this.Scheduled -eq $true -Or $this.Once -eq $true -Or $this.AtReboot -eq $true)) {
-                # AtLogon and another trigger are set; log a warning that AtLogon will be ignored
-                $this.ozoLogger.Write(($this.Name + " AtLogon is enabled but other triggers are also set. AtLogon will be ignored."),"Warning")
+                # AtLogon and another trigger are set; log a warning that the logon trigger will not be created
+                $this.ozoLogger.Write(($this.Name + " AtLogon is enabled but Scheduled, Once or AtReboot is also set, so the logon trigger won't be created."),"Warning")
             }
             # Determine if Settings is null
             If ($null -eq $this.Settings) {
@@ -640,9 +640,9 @@ Class OZOTask {
                         $this.ozoLogger.Write(("Failed to add once schedule with start time " + $this.OnceDateTime.DateTime + " and random delay " + $this.OnceDateTime.RandomDelay + " with error " + $_.Exception.Message + "."),"Error")
                     }
                 }
-                # Determine if AtLogon is false and AtReboot is true
-                If ($this.AtLogon -eq $false -And $this.AtReboot -eq $true) {
-                    # AtLogon is false and AtReboot is true; create a boot trigger and add it to Triggers
+                # Determine if AtReboot is true
+                If ($this.AtReboot -eq $true) {
+                    # AtReboot is true; create a boot trigger and add it to Triggers
                     $Triggers.Add((New-ScheduledTaskTrigger -AtStartup))
                 }
                 # Set Register-ScheduledTask parameters, including User

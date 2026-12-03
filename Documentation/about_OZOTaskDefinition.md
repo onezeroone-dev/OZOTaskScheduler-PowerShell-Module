@@ -131,7 +131,7 @@ The keys whose allowed values are `true` and `false` also accept the strings `"t
 At least one of `Scheduled`, `Once`, `AtReboot` and `AtLogon` must be `true`.
 
 - `Scheduled`, `Once` and `AtReboot` can be combined. Tasks with any of these triggers run as the SYSTEM account.
-- `AtLogon` is used only when `Scheduled`, `Once` and `AtReboot` are all `false`. When it's combined with `Scheduled` or `Once`, the logon trigger isn't created and a warning is logged.
+- `AtLogon` is used only when `Scheduled`, `Once` and `AtReboot` are all `false`. When it's combined with any of them, the logon trigger isn't created, the other triggers are, and a warning is logged.
 - A task with only an `AtLogon` trigger is registered without a user account. Which account it then runs as hasn't been verified yet, so check the task in Task Scheduler after creating it.
 
 Every task is created with Task Scheduler's "Run task as soon as possible after a scheduled start is missed" setting (`StartWhenAvailable`) turned on.
@@ -221,12 +221,6 @@ Convert-OZOJsonFileToString -Path "C:\Temp\OZOTaskScheduler-ScheduledTask-Exampl
 ```
 
 Enclose the result in single quotation marks (`'`) when you pass it as the value of `-JsonString`.
-
-## Known issues
-
-The following are bugs, not intended behaviour. Do not rely on them; they may change in a future version.
-
-- When `AtLogon` and `AtReboot` are both `true`, neither a logon trigger nor a startup trigger is created. If those are the only two triggers, no task is created and the error "No triggers were defined." is logged.
 
 ## See also
 
