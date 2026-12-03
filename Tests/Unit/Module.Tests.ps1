@@ -55,6 +55,11 @@ Describe "Module manifest" {
     It "doesn't require the OZO module, which the code doesn't use" {
         $script:Manifest.RequiredModules | Should -Not -Contain "OZO"
     }
+    It "declares both Windows PowerShell (Desktop) and PowerShell 7 (Core) and still supports 5.1" {
+        $script:Manifest.CompatiblePSEditions | Should -Contain "Desktop"
+        $script:Manifest.CompatiblePSEditions | Should -Contain "Core"
+        $script:Manifest.PowerShellVersion | Should -Be "5.1"
+    }
     It "uses OZOTaskScheduler.psm1 as the root module" {
         $script:Manifest.RootModule | Should -Be "OZOTaskScheduler.psm1"
     }

@@ -5,7 +5,7 @@ OZOTaskScheduler is a PowerShell module for managing Windows Task Scheduler task
 ## Prerequisites
 
 - Windows, with the built-in ScheduledTasks module.
-- Windows PowerShell 5.1.
+- Windows PowerShell 5.1 or PowerShell 7. The module is tested on Windows PowerShell 5.1, on PowerShell 7.6 (unit tests) and on PowerShell 7.7 (integration test). Whichever edition creates a task, the task runs `.ps1` scripts with Windows PowerShell (`powershell.exe`).
 - An elevated (Administrator) session. The module declares `#Requires -RunAsAdministrator`, so `Import-Module` fails in a session that isn't elevated.
 - The [OZOLogger](https://github.com/onezeroone-dev/OZOLogger-PowerShell-Module) module. `Install-Module` installs it automatically.
 
