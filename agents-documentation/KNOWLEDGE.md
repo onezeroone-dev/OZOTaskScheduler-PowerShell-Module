@@ -47,6 +47,11 @@ Labels: **Verified** (observed or tested, with evidence) | **Inferred**
   test passes `-Confirm:$false` to `Remove-OZOScheduledTask` and doesn't
   prompt. Still start it in a child process (see the lab file). **Verified**
   (2026-12-03).
+- **Pitfall: a single CimInstance has no `.Count` in Windows PowerShell
+  5.1.** `($Task.Triggers | Where-Object {...}).Count` is `$null` when
+  exactly one trigger matches, so wrap such results in `@()`. The
+  integration test's AtReboot check failed this way on 2026-12-03 although
+  the boot trigger was registered. **Verified** in the lab.
 - **Which tests to run where** (follows the global testing rules in
   `~/Git/Orchestrator/claude/CLAUDE.md`, decided 2026-12-03):
   - Documentation-only changes (comments, help, HelpMessage strings, `.md`
