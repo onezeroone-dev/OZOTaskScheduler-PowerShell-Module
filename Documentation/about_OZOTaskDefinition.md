@@ -187,7 +187,7 @@ The "If the key is omitted" values are the defaults of `New-ScheduledTaskSetting
 | Key | Description |
 |-----|-------------|
 | `WeekDay` | The day of the week: `Sunday`, `Monday`, `Tuesday`, `Wednesday`, `Thursday`, `Friday` or `Saturday`. |
-| `StartTime` | The time of day the task starts, as a value PowerShell can convert to a `DateTime`, such as `8:00 AM` or `20:00`. |
+| `StartTime` | The time of day the task starts, as a value PowerShell can convert to a `DateTime`, such as `8:00 AM` or `20:00`. PowerShell converts it in the invariant culture, so use English AM and PM or the 24-hour clock. |
 | `RandomDelay` | The maximum number of seconds by which the start time is randomly delayed, from `0` to `3600`. |
 
 Invalid entries are skipped, as long as at least one entry is valid. If `Scheduled` is `true` and no entry is valid, validation fails.

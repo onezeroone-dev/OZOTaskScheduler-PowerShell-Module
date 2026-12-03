@@ -171,6 +171,7 @@ This function writes a file and returns no output.
 - The task name is matched literally; wildcard characters aren't supported. The task can be in any Task Scheduler folder. If tasks with that name exist in more than one folder, the function logs an error and makes no change.
 - The file contains every key described in [about_OZOTaskDefinition](about_OZOTaskDefinition.md) except the account; a task created from the file runs as SYSTEM unless it has only an `AtLogon` trigger.
 - In Windows PowerShell 5.1, the file is written as UTF-16 with a byte order mark; `New-OZOScheduledTask` and `Set-OZOScheduledTask` read it without conversion.
+- Weekly start times are written in the `h:mm tt` format with English AM and PM, for example `8:00 PM`, whatever the computer's culture, so the file can be used on a computer with any culture.
 
 ### Known issues
 

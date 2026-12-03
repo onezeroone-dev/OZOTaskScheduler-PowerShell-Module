@@ -392,8 +392,8 @@ Class OZOTask {
                     'MSFT_TaskWeeklyTrigger' {
                         # Trigger is MSFT_TaskWeeklyTrigger; set Scheduled to true
                         $this.Scheduled = $true
-                        # Set StartTime from the trigger's StartBoundary
-                        $StartTime = ([DateTime]$Trigger.StartBoundary).ToString("h:mm tt")
+                        # Set StartTime from the trigger's StartBoundary; format it in the invariant culture so it reads back the same on every computer
+                        $StartTime = ([DateTime]$Trigger.StartBoundary).ToString("h:mm tt", [System.Globalization.CultureInfo]::InvariantCulture)
                         # Define the weekdays and their DaysOfWeek bit values
                         $Weekdays = @(
                             [PSCustomObject]@{ Name = "Sunday";    Value = 1  },

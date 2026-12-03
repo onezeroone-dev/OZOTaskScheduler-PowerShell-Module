@@ -177,4 +177,22 @@ Describe "Regression tests" {
             (Get-OZOTestLogMessage -Level Warning) -join "`n" | Should -Match "the logon trigger won't be created"
         }
     }
+
+    Describe "I2: a weekly StartTime is read back the same in every culture" {
+        It "reads an 8 PM weekly trigger as 8:00 PM in the <Culture> culture" -ForEach @(
+            @{ Culture = "ja-JP" }
+            @{ Culture = "de-DE" }
+        ) {
+            $script:OZOTestTasks.Add((New-OZOTestScheduledTask -TaskName "Example" -Trigger (New-ScheduledTaskTrigger -Weekly -DaysOfWeek Monday -At "8:00 PM")))
+            $Original = [System.Threading.Thread]::CurrentThread.CurrentCulture
+            Try {
+                [System.Threading.Thread]::CurrentThread.CurrentCulture = [System.Globalization.CultureInfo]::new($Culture)
+                $Task = Get-OZOScheduledTask -TaskName "Example"
+            } Finally {
+                [System.Threading.Thread]::CurrentThread.CurrentCulture = $Original
+            }
+            $Task.OZOSchedules[0].StartTime | Should -Be "8:00 PM"
+            $Task.OZOSchedules[0].Valid | Should -BeTrue
+        }
+    }
 }

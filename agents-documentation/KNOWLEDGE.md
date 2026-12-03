@@ -108,7 +108,7 @@ value. **Verified** against Microsoft Learn (TaskSettings.DeleteExpiredTaskAfter
 | 11 | Style nits; unused `OZO` in RequiredModules | Open |
 | C1 | `TaskName` is a wildcard and matches every folder (Critical) | Fixed (commit 3) |
 | I1 | A `Settings` block without `Compatibility` throws | Fixed (commit 5) |
-| I2 | Weekly `StartTime` read back in the current culture (5.1 de-DE: 8 PM becomes 8 AM) | Open |
+| I2 | Weekly `StartTime` read back in the current culture (5.1 de-DE: 8 PM becomes 8 AM) | Fixed (commit 7) |
 | I3 | Script path treated as a wildcard; a folder accepted as a script | Fixed (commit 5; also N5, relative paths) |
 | I4 | JSON string `"false"` becomes `$true` | Fixed (commit 5) |
 | I5 | Export encoding differs by edition; implicit JSON depth | Open |
