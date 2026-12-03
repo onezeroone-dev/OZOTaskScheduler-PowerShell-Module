@@ -93,7 +93,7 @@ The test:
 - creates tasks whose names start with `OZOTaskScheduler Integration`, and removes them when it finishes or fails
 - prints `OZOTaskScheduler integration tests passed.` on success, or stops with the message of the first check that failed
 
-The test calls `Remove-OZOScheduledTask`, which asks for confirmation by default, so run it interactively.
+The test calls `Remove-OZOScheduledTask` with `-Confirm:$false`, so it runs without prompting.
 
 ## Changelog
 

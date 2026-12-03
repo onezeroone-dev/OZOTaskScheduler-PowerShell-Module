@@ -157,6 +157,8 @@ Every task is created with Task Scheduler's "Run task as soon as possible after 
 
 The "If the key is omitted" values are the defaults of `New-ScheduledTaskSettingsSet`, which the module uses to build the settings.
 
+`PT0S` has a different meaning in Task Scheduler itself: a `DeleteExpiredTaskAfter` of `PT0S` there means "delete the task as soon as it expires", and leaving the setting empty means "never delete it". The module treats `PT0S` as "never" and leaves the setting empty, so a definition can't ask for a task to be deleted the moment it expires; use a short duration such as `PT1M` instead. When the module reads a task back, an empty `DeleteExpiredTaskAfter` is returned as an empty string. For details, see [TaskSettings.DeleteExpiredTaskAfter](https://learn.microsoft.com/windows/win32/taskschd/tasksettings-deleteexpiredtaskafter).
+
 ## IdleSettings
 
 `IdleSettings` is an object inside `Settings`.
