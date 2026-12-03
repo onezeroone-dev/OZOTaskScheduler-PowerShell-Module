@@ -66,7 +66,7 @@ This example gets the task and lists one row for each weekday it's scheduled on.
 | `Script` | String | The full path of the script or program that the task runs. |
 | `Settings` | PSCustomObject | The Task Scheduler settings. See [Settings](about_OZOTaskDefinition.md#settings). |
 | `User` | String | The account that tasks with `Scheduled`, `Once` or `AtReboot` triggers run as. Tasks created from JSON use `SYSTEM`. |
-| `DefaultSettingsApplied` | Boolean | (Hidden) True if `Validates()` applied the module's default `Settings` because the definition had none. |
+| `DefaultSettingsApplied` | Boolean | (Hidden) True if `Validates()` applied the module's default `Settings` because the definition had none; `AddTask()` then treats `MultipleInstances` as not set by the definition. |
 | `TaskPath` | String | (Hidden) The Task Scheduler folder of the registered task, set when the task is found by name. |
 | `ozoLogger` | PSCustomObject | (Hidden) The logger used to write errors and warnings. |
 
