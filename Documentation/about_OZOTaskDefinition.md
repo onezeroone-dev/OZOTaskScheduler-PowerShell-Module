@@ -10,7 +10,7 @@ Describes the JSON task definition that `New-OZOScheduledTask` and `Set-OZOSched
 
 An OZOTaskScheduler task is defined as a JSON object. The object names the task and the script it runs, sets its triggers, and holds its Task Scheduler settings. Pass the definition to `New-OZOScheduledTask` or `Set-OZOScheduledTask` as a file (`-JsonFile`) or as a compressed JSON string (`-JsonString`).
 
-Before a task is registered, the definition is validated. If validation fails, the reason is logged through OZOLogger and no task is created or changed. See [Logging](../README.md#logging).
+Before a task is registered, the definition is validated. If validation fails, the reason is logged through OZOLogger and no task is created or changed; with `-Verbose`, the function also says that validation failed. See [Logging](../README.md#logging).
 
 ## Example definitions
 

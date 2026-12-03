@@ -183,7 +183,7 @@ When you use the `PassThru` parameter, this function returns an [OZOTask](OZOTas
 ## Notes
 
 - This function requires Administrator privileges. The module itself can be imported only in an elevated session.
-- Errors and warnings are written through OZOLogger, not to the PowerShell error stream, so `-ErrorAction` and `try`/`catch` don't see them. See [Logging](../README.md#logging).
+- Errors and warnings are written through OZOLogger. In an interactive session, OZOLogger also shows them as errors and warnings, but `-ErrorAction` and `try`/`catch` on this function don't act on them. To see why the function made no change or failed, use the `Verbose` common parameter: the function writes a verbose message for each no-op and each failure. See [Logging](../README.md#logging).
 - The task name is matched literally; wildcard characters aren't supported. The task can be in any Task Scheduler folder. If tasks with that name exist in more than one folder, the function logs an error and makes no change.
 
 ## Related Links

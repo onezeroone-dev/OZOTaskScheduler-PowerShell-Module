@@ -98,7 +98,7 @@ value. **Verified** against Microsoft Learn (TaskSettings.DeleteExpiredTaskAfter
 | 1 | AtLogon + AtReboot loses the boot trigger | Fixed (commit 6) |
 | 2 | Disable, Enable, Export and Remove act on a missing task | Fixed (commit 4) |
 | 3 | Export's `-WhatIf` says "Remove scheduled task" | Fixed (commit 4) |
-| 4 | Silent no-ops; failures invisible to the caller | Open (decision: Write-Verbose only) |
+| 4 | Silent no-ops; failures invisible to the caller | Fixed (commit 11): Write-Verbose only, as decided; real Write-Error waits for 2.0.0 |
 | 5 | `UpdateTask` removes the task before registering | Fixed (commit 8) |
 | 6 | `GetExistingTask` logs `$_` outside a Catch; repeated Get calls | Fixed (commit 9) |
 | 7 | `Validates` throws when Script and Directory are empty | Fixed (commit 5) |

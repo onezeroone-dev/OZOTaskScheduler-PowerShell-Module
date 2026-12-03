@@ -304,4 +304,69 @@ Describe "Regression tests" {
             @($script:OZOTestTasks[0].Triggers | Where-Object { $_.CimClass.CimClassName -eq "MSFT_TaskWeeklyTrigger" }).Count | Should -Be 1
         }
     }
+
+    Describe "Bug 4: every no-op and failure writes a verbose message" {
+        It "<Command> explains a no-op for a missing task" -ForEach @(
+            @{ Command = "Disable-OZOScheduledTask"; Pattern = "no change was made" }
+            @{ Command = "Enable-OZOScheduledTask"; Pattern = "no change was made" }
+            @{ Command = "Remove-OZOScheduledTask"; Pattern = "no change was made" }
+            @{ Command = "Get-OZOScheduledTask"; Pattern = "only its Name property set" }
+        ) {
+            $Verbose = & $Command -TaskName "Missing" -Verbose 4>&1 | Where-Object { $_ -is [System.Management.Automation.VerboseRecord] }
+            ($Verbose.Message -join "`n") | Should -Match $Pattern
+        }
+        It "Export-OZOScheduledTask explains why it wrote no file" {
+            $Verbose = Export-OZOScheduledTask -TaskName "Missing" -OutFile (Join-Path -Path $TestDrive -ChildPath "Missing.json") -Verbose 4>&1
+            ($Verbose.Message -join "`n") | Should -Match "no file was written"
+        }
+        It "New-OZOScheduledTask explains a no-op for a task that already exists" {
+            $script:OZOTestTasks.Add((New-OZOTestScheduledTask -TaskName "Example"))
+            $Verbose = New-OZOScheduledTask -JsonString ($script:Definition | ConvertTo-Json -Depth 5 -Compress) -Verbose 4>&1
+            ($Verbose.Message -join "`n") | Should -Match "already exists"
+        }
+        It "<Command> explains a definition that fails validation" -ForEach @(
+            @{ Command = "New-OZOScheduledTask" }
+            @{ Command = "Set-OZOScheduledTask" }
+        ) {
+            $script:OZOTestTasks.Add((New-OZOTestScheduledTask -TaskName "Other"))
+            If ($Command -eq "Set-OZOScheduledTask") { $script:OZOTestTasks.Add((New-OZOTestScheduledTask -TaskName "Example")) }
+            $script:Definition.AtReboot = $false
+            $Verbose = & $Command -JsonString ($script:Definition | ConvertTo-Json -Depth 5 -Compress) -Verbose 4>&1
+            ($Verbose.Message -join "`n") | Should -Match "failed validation"
+        }
+        It "<Command> explains unreadable JSON" -ForEach @(
+            @{ Command = "New-OZOScheduledTask" }
+            @{ Command = "Set-OZOScheduledTask" }
+        ) {
+            $Verbose = & $Command -JsonString "{ not json" -Verbose 4>&1
+            ($Verbose.Message -join "`n") | Should -Match "couldn't be read"
+        }
+        It "Set-OZOScheduledTask explains a no-op for a missing task" {
+            $Verbose = Set-OZOScheduledTask -JsonString ($script:Definition | ConvertTo-Json -Depth 5 -Compress) -Verbose 4>&1
+            ($Verbose.Message -join "`n") | Should -Match "no change was made"
+        }
+        It "<Command> explains a failed registration" -ForEach @(
+            @{ Command = "New-OZOScheduledTask" }
+            @{ Command = "Set-OZOScheduledTask" }
+        ) {
+            If ($Command -eq "Set-OZOScheduledTask") { New-OZOScheduledTask -JsonString ($script:Definition | ConvertTo-Json -Depth 5 -Compress) }
+            Mock -ModuleName OZOTaskScheduler -CommandName Register-ScheduledTask -MockWith { throw "Registration failed." }
+            $Verbose = & $Command -JsonString ($script:Definition | ConvertTo-Json -Depth 5 -Compress) -Verbose 4>&1
+            ($Verbose.Message -join "`n") | Should -Match "Failed to"
+        }
+        It "<Command> explains a failure from Task Scheduler" -ForEach @(
+            @{ Command = "Disable-OZOScheduledTask"; Mocked = "Disable-ScheduledTask" }
+            @{ Command = "Enable-OZOScheduledTask"; Mocked = "Enable-ScheduledTask" }
+            @{ Command = "Remove-OZOScheduledTask"; Mocked = "Unregister-ScheduledTask" }
+        ) {
+            $script:OZOTestTasks.Add((New-OZOTestScheduledTask -TaskName "Example"))
+            Mock -ModuleName OZOTaskScheduler -CommandName $Mocked -RemoveParameterType InputObject -MockWith { throw "Access is denied." }
+            $Verbose = & $Command -TaskName "Example" -Confirm:$false -Verbose 4>&1
+            ($Verbose.Message -join "`n") | Should -Match "Failed to"
+        }
+        It "writes nothing to the output stream without -PassThru" {
+            New-OZOScheduledTask -JsonString ($script:Definition | ConvertTo-Json -Depth 5 -Compress) -Verbose 4>$null | Should -BeNullOrEmpty
+            Disable-OZOScheduledTask -TaskName "Example" -Verbose 4>$null | Should -BeNullOrEmpty
+        }
+    }
 }

@@ -38,7 +38,7 @@ This example gets the task and lists one row for each weekday it's scheduled on.
 - `AddTask()` runs `.ps1` scripts with `powershell.exe` and all other files with `cmd.exe`. Tasks with `Scheduled`, `Once` or `AtReboot` triggers run as `User`. A task with only an `AtLogon` trigger is registered without a user. When `AtLogon` is combined with `Scheduled`, `Once` or `AtReboot`, the logon trigger isn't created; the other triggers are.
 - The task name is matched literally; wildcard characters aren't supported. `Exists()` looks in every Task Scheduler folder. `DisableTask()`, `EnableTask()` and `RemoveTask()`, and reading a task by name, act only when the name exists in exactly one folder; when it exists in more than one, they log an error and change nothing.
 - `RemoveTask()` and `UpdateTask()` don't ask for confirmation; `Remove-OZOScheduledTask` does.
-- Errors and warnings are written through OZOLogger, not to the PowerShell error stream.
+- Errors and warnings are written through OZOLogger. The public methods return nothing; the functions use the hidden `RegisterTask()`, `SetTaskEnabled()` and `UnregisterTask()` methods, which return True on success, to write their verbose messages.
 
 ## Constructors
 
@@ -87,6 +87,8 @@ This example gets the task and lists one row for each weekday it's scheduled on.
 | `RegisterTask(Boolean)` | (Hidden) Registers the task and returns True on success. When the argument is True, it replaces an existing task in place, in its folder (`TaskPath`). |
 | `RemoveTask()` | Disables and unregisters the task if its name exists in exactly one folder, without prompting. |
 | `ResolveTask()` | (Hidden) Returns the registered task when its name exists in exactly one folder, and sets `TaskPath`. Logs an error and returns null when the name exists in more than one folder. |
+| `SetTaskEnabled(Boolean)` | (Hidden) Enables (True) or disables (False) the task if its name exists in exactly one folder. Returns True on success. |
+| `UnregisterTask()` | (Hidden) Disables and unregisters the task if its name exists in exactly one folder. Returns True if the task was unregistered. |
 | `UpdateTask()` | Replaces the registered task in place, in its own folder, with `Register-ScheduledTask -Force`, if its name exists in exactly one folder and `Validates()` returns True. The task isn't removed first, so a failed registration leaves it unchanged. If no task with this name exists, calls `AddTask()`. |
 | `Validates()` | Returns True if the definition can be registered. Also fills defaults; see Remarks. |
 

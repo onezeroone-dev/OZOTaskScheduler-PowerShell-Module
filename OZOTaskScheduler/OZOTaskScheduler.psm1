@@ -733,61 +733,81 @@ Class OZOTask {
     }
     # METHODS: EnableTask method
     [Void] EnableTask() {
-        # Get the task, if its name is unique
-        $ScheduledTask = $this.ResolveTask()
-        # Determine if the task was found
-        If ($null -ne $ScheduledTask) {
-            # Task was found; try to enable it
-            Try {
-                $null = Enable-ScheduledTask -InputObject $ScheduledTask -ErrorAction Stop
-                # Success
-            } Catch {
-                # Failure; log an error
-                $this.ozoLogger.Write(("Failed to enable the " + $this.Name + " task with error " + $_ + "."),"Error")
-            }
-        }
+        # Call SetTaskEnabled to enable the task
+        $null = $this.SetTaskEnabled($true)
     }
     # METHODS: DisableTask method
     [Void] DisableTask() {
+        # Call SetTaskEnabled to disable the task
+        $null = $this.SetTaskEnabled($false)
+    }
+    # METHODS: SetTaskEnabled method
+    Hidden [Boolean] SetTaskEnabled([Boolean]$Enabled) {
+        # Local variables
+        [String] $Verb = "disable"
+        # Determine if the task is to be enabled
+        If ($Enabled -eq $true) {
+            # Task is to be enabled; set the verb for the error message
+            $Verb = "enable"
+        }
         # Get the task, if its name is unique
         $ScheduledTask = $this.ResolveTask()
-        # Determine if the task was found
-        If ($null -ne $ScheduledTask) {
-            # Task was found; try to disable it
-            Try {
+        # Determine if the task wasn't found
+        If ($null -eq $ScheduledTask) {
+            # Task wasn't found; return false
+            return $false
+        }
+        # Try to enable or disable the task
+        Try {
+            # Determine if the task is to be enabled
+            If ($Enabled -eq $true) {
+                # Task is to be enabled; enable it
+                $null = Enable-ScheduledTask -InputObject $ScheduledTask -ErrorAction Stop
+            } Else {
+                # Task is to be disabled; disable it
                 $null = Disable-ScheduledTask -InputObject $ScheduledTask -ErrorAction Stop
-                # Success
-            } Catch {
-                # Failure; log an error
-                $this.ozoLogger.Write(("Failed to disable the " + $this.Name + " task with error " + $_ + "."), "Error")
             }
+            # Success
+            return $true
+        } Catch {
+            # Failure; log an error
+            $this.ozoLogger.Write(("Failed to " + $Verb + " the " + $this.Name + " task with error " + $_ + "."),"Error")
+            return $false
         }
     }
     # METHODS: RemoveTask method
     [Void] RemoveTask() {
+        # Call UnregisterTask to disable and remove the task
+        $null = $this.UnregisterTask()
+    }
+    # METHODS: UnregisterTask method
+    Hidden [Boolean] UnregisterTask() {
         # Get the task, if its name is unique
         $ScheduledTask = $this.ResolveTask()
-        # Determine if the task was found
-        If ($null -ne $ScheduledTask) {
-            # Task was found; try to disable it
-            Try {
-                $null = Disable-ScheduledTask -InputObject $ScheduledTask -ErrorAction Stop
-                # Success
-            } Catch {
-                # Failure; log an error
-                $this.ozoLogger.Write(("Failed to disable the " + $this.Name + " task with error " + $_ + "."), "Error")
-            }
-            # Try to unregister the task
-            Try {
-                Unregister-ScheduledTask -InputObject $ScheduledTask -Confirm:$false -ErrorAction Stop
-                # Success
-            } Catch {
-                # Failure; log an error
-                $this.ozoLogger.Write(("Failed to remove the " + $this.Name + " task with error " + $_ + "."), "Error")
-            }
+        # Determine if the task wasn't found
+        If ($null -eq $ScheduledTask) {
+            # Task wasn't found; return false
+            return $false
         }
-    }
-    # METHODS: UpdateTask method
+        # Try to disable the task first, so it can't start while it's being removed
+        Try {
+            $null = Disable-ScheduledTask -InputObject $ScheduledTask -ErrorAction Stop
+            # Success
+        } Catch {
+            # Failure; log an error and continue to remove the task
+            $this.ozoLogger.Write(("Failed to disable the " + $this.Name + " task with error " + $_ + "."), "Error")
+        }
+        # Try to unregister the task
+        Try {
+            Unregister-ScheduledTask -InputObject $ScheduledTask -Confirm:$false -ErrorAction Stop
+            # Success
+            return $true
+        } Catch {
+            # Failure; log an error
+            $this.ozoLogger.Write(("Failed to remove the " + $this.Name + " task with error " + $_ + "."), "Error")
+            return $false
+        }
+    }    # METHODS: UpdateTask method
     [Void] UpdateTask() {
         # Determine if no task with this name exists
         If ($this.Exists() -eq $false) {
@@ -926,7 +946,7 @@ Function Disable-OZOScheduledTask {
         .LINK
         https://github.com/onezeroone-dev/OZOTaskScheduler-PowerShell-Module/blob/main/Documentation/Disable-OZOScheduledTask.md
         .NOTES
-        This function requires Administrator privileges. The task name is matched literally; wildcard characters aren't supported. The task can be in any Task Scheduler folder. If tasks with that name exist in more than one folder, the function logs an error and makes no change.
+        This function requires Administrator privileges. The task name is matched literally; wildcard characters aren't supported. The task can be in any Task Scheduler folder. If tasks with that name exist in more than one folder, the function logs an error and makes no change. Errors and warnings are written through OZOLogger; use -Verbose to see why the function made no change or failed.
     #>
     # Parameters
     [CmdLetBinding(SupportsShouldProcess=$true)] Param (
@@ -934,18 +954,25 @@ Function Disable-OZOScheduledTask {
         [Parameter(Mandatory=$false,HelpMessage="Returns an OZOTask object that represents the disabled task. By default, this function doesn't generate any output.")][Switch]$PassThru
     )
     # Get the task
-    [PSCustomObject] $ozoGetScheduledTask = (Get-OZOScheduledTask -TaskName $TaskName)
-    # Determine if the task was found in exactly one folder
-    If ($ozoGetScheduledTask.IsResolved() -eq $true) {
-        # Task was found; determine if ShouldProcess confirms disabling it
-        If ($PSCmdlet.ShouldProcess($TaskName, "Disable scheduled task")) {
-            # ShouldProcess confirms; call DisableTask to disable the task
-            $ozoGetScheduledTask.DisableTask()
-            # Determine if PassThru is set
-            If ($PassThru.IsPresent -eq $true) {
-                # PassThru is set; return the disabled task
-                $PSCmdlet.WriteObject((Get-OZOScheduledTask -TaskName $TaskName))
-            }
+    [PSCustomObject] $ozoGetScheduledTask = [OZOTask]::new($TaskName)
+    # Determine if the task wasn't found in exactly one folder
+    If ($ozoGetScheduledTask.IsResolved() -eq $false) {
+        # Task wasn't found; explain the no-op
+        Write-Verbose -Message ("No task named '" + $TaskName + "' was found in exactly one Task Scheduler folder, so no change was made.")
+    # ElseIf determine if ShouldProcess confirms disabling the task
+    } ElseIf ($PSCmdlet.ShouldProcess($TaskName, "Disable scheduled task")) {
+        # ShouldProcess confirms; determine if disabling the task succeeds
+        If ($ozoGetScheduledTask.SetTaskEnabled($false) -eq $true) {
+            # Success
+            Write-Verbose -Message ("Disabled the task '" + $TaskName + "'.")
+        } Else {
+            # Failure; the error is written through OZOLogger
+            Write-Verbose -Message ("Failed to disable the task '" + $TaskName + "'. The error is written through OZOLogger.")
+        }
+        # Determine if PassThru is set
+        If ($PassThru.IsPresent -eq $true) {
+            # PassThru is set; return the disabled task
+            $PSCmdlet.WriteObject((Get-OZOScheduledTask -TaskName $TaskName))
         }
     }
 }
@@ -976,7 +1003,7 @@ Function Enable-OZOScheduledTask {
         .LINK
         https://github.com/onezeroone-dev/OZOTaskScheduler-PowerShell-Module/blob/main/Documentation/Enable-OZOScheduledTask.md
         .NOTES
-        This function requires Administrator privileges. The task name is matched literally; wildcard characters aren't supported. The task can be in any Task Scheduler folder. If tasks with that name exist in more than one folder, the function logs an error and makes no change.
+        This function requires Administrator privileges. The task name is matched literally; wildcard characters aren't supported. The task can be in any Task Scheduler folder. If tasks with that name exist in more than one folder, the function logs an error and makes no change. Errors and warnings are written through OZOLogger; use -Verbose to see why the function made no change or failed.
     #>
     # Parameters
     [CmdLetBinding(SupportsShouldProcess=$true)] Param (
@@ -984,18 +1011,25 @@ Function Enable-OZOScheduledTask {
         [Parameter(Mandatory=$false,HelpMessage="Returns an OZOTask object that represents the enabled task. By default, this function doesn't generate any output.")][Switch]$PassThru
     )
     # Get the task
-    [PSCustomObject] $ozoGetScheduledTask = (Get-OZOScheduledTask -TaskName $TaskName)
-    # Determine if the task was found in exactly one folder
-    If ($ozoGetScheduledTask.IsResolved() -eq $true) {
-        # Task was found; determine if ShouldProcess confirms enabling it
-        If ($PSCmdlet.ShouldProcess($TaskName, "Enable scheduled task")) {
-            # ShouldProcess confirms; call EnableTask to enable the task
-            $ozoGetScheduledTask.EnableTask()
-            # Determine if PassThru is set
-            If ($PassThru.IsPresent -eq $true) {
-                # PassThru is set; return the enabled task
-                $PSCmdlet.WriteObject((Get-OZOScheduledTask -TaskName $TaskName))
-            }
+    [PSCustomObject] $ozoGetScheduledTask = [OZOTask]::new($TaskName)
+    # Determine if the task wasn't found in exactly one folder
+    If ($ozoGetScheduledTask.IsResolved() -eq $false) {
+        # Task wasn't found; explain the no-op
+        Write-Verbose -Message ("No task named '" + $TaskName + "' was found in exactly one Task Scheduler folder, so no change was made.")
+    # ElseIf determine if ShouldProcess confirms enabling the task
+    } ElseIf ($PSCmdlet.ShouldProcess($TaskName, "Enable scheduled task")) {
+        # ShouldProcess confirms; determine if enabling the task succeeds
+        If ($ozoGetScheduledTask.SetTaskEnabled($true) -eq $true) {
+            # Success
+            Write-Verbose -Message ("Enabled the task '" + $TaskName + "'.")
+        } Else {
+            # Failure; the error is written through OZOLogger
+            Write-Verbose -Message ("Failed to enable the task '" + $TaskName + "'. The error is written through OZOLogger.")
+        }
+        # Determine if PassThru is set
+        If ($PassThru.IsPresent -eq $true) {
+            # PassThru is set; return the enabled task
+            $PSCmdlet.WriteObject((Get-OZOScheduledTask -TaskName $TaskName))
         }
     }
 }
@@ -1024,7 +1058,7 @@ Function Export-OZOScheduledTask {
         .LINK
         https://github.com/onezeroone-dev/OZOTaskScheduler-PowerShell-Module/blob/main/Documentation/Export-OZOScheduledTask.md
         .NOTES
-        This function requires Administrator privileges. The task name is matched literally; wildcard characters aren't supported. The task can be in any Task Scheduler folder. If tasks with that name exist in more than one folder, the function logs an error and makes no change.
+        This function requires Administrator privileges. The task name is matched literally; wildcard characters aren't supported. The task can be in any Task Scheduler folder. If tasks with that name exist in more than one folder, the function logs an error and makes no change. Errors and warnings are written through OZOLogger; use -Verbose to see why the function made no change or failed.
     #>
     # Parameters
     [CmdLetBinding(SupportsShouldProcess=$true)] Param (
@@ -1032,35 +1066,38 @@ Function Export-OZOScheduledTask {
         [Parameter(Mandatory=$true,HelpMessage="Specifies the name of the scheduled task to export.")][String]$TaskName
     )
     # Get the task
-    [PSCustomObject] $ozoGetScheduledTask = (Get-OZOScheduledTask -TaskName $TaskName)
-    # Determine if the task was found in exactly one folder
-    If ($ozoGetScheduledTask.IsResolved() -eq $true) {
-        # Task was found; determine if ShouldProcess confirms exporting it
-        If ($PSCmdlet.ShouldProcess($TaskName, "Export scheduled task")) {
-            # ShouldProcess confirms; get the OnceDateTime
-            [PSCustomObject] $OnceDateTime = @{DateTime=$ozoGetScheduledTask.OnceDateTime.DateTime;RandomDelay=$ozoGetScheduledTask.OnceDateTime.RandomDelay}
-            # Get the Schedules as a plain array; in Windows PowerShell 5.1, converting a single schedule to a typed list nests it, and ConvertTo-Json then writes it as {"value":[...],"Count":1}
-            [Object[]] $Schedules = @($ozoGetScheduledTask.OZOSchedules | Select-Object -Property WeekDay,StartTime,RandomDelay)
-            # Build the task definition
-            [PSCustomObject] $Task = [PSCustomObject]@{
-                Name = $ozoGetScheduledTask.Name
-                Script = $ozoGetScheduledTask.Script
-                Parameters = $ozoGetScheduledTask.Parameters
-                Directory = $ozoGetScheduledTask.Directory
-                Disabled = $ozoGetScheduledTask.Disabled
-                Settings = $ozoGetScheduledTask.Settings
-                AtLogon = $ozoGetScheduledTask.AtLogon
-                AtReboot = $ozoGetScheduledTask.AtReboot
-                Once = $ozoGetScheduledTask.Once
-                OnceDateTime = $OnceDateTime
-                Scheduled = $ozoGetScheduledTask.Scheduled
-                Schedules = $Schedules
-            }
-            # Convert the definition to JSON; the depth covers Settings.IdleSettings
-            [String] $Json = ($Task | ConvertTo-Json -Depth 5)
-            # Write the file as UTF-8 with a byte order mark, in both editions, so that Windows PowerShell 5.1 reads it back correctly
-            [System.IO.File]::WriteAllText($PSCmdlet.GetUnresolvedProviderPathFromPSPath($OutFile), $Json, [System.Text.UTF8Encoding]::new($true))
+    [PSCustomObject] $ozoGetScheduledTask = [OZOTask]::new($TaskName)
+    # Determine if the task wasn't found in exactly one folder
+    If ($ozoGetScheduledTask.IsResolved() -eq $false) {
+        # Task wasn't found; explain the no-op
+        Write-Verbose -Message ("No task named '" + $TaskName + "' was found in exactly one Task Scheduler folder, so no file was written.")
+    # ElseIf determine if ShouldProcess confirms exporting the task
+    } ElseIf ($PSCmdlet.ShouldProcess($TaskName, "Export scheduled task")) {
+        # ShouldProcess confirms; get the OnceDateTime
+        [PSCustomObject] $OnceDateTime = @{DateTime=$ozoGetScheduledTask.OnceDateTime.DateTime;RandomDelay=$ozoGetScheduledTask.OnceDateTime.RandomDelay}
+        # Get the Schedules as a plain array; in Windows PowerShell 5.1, converting a single schedule to a typed list nests it, and ConvertTo-Json then writes it as {"value":[...],"Count":1}
+        [Object[]] $Schedules = @($ozoGetScheduledTask.OZOSchedules | Select-Object -Property WeekDay,StartTime,RandomDelay)
+        # Build the task definition
+        [PSCustomObject] $Task = [PSCustomObject]@{
+            Name = $ozoGetScheduledTask.Name
+            Script = $ozoGetScheduledTask.Script
+            Parameters = $ozoGetScheduledTask.Parameters
+            Directory = $ozoGetScheduledTask.Directory
+            Disabled = $ozoGetScheduledTask.Disabled
+            Settings = $ozoGetScheduledTask.Settings
+            AtLogon = $ozoGetScheduledTask.AtLogon
+            AtReboot = $ozoGetScheduledTask.AtReboot
+            Once = $ozoGetScheduledTask.Once
+            OnceDateTime = $OnceDateTime
+            Scheduled = $ozoGetScheduledTask.Scheduled
+            Schedules = $Schedules
         }
+        # Convert the definition to JSON; the depth covers Settings.IdleSettings
+        [String] $Json = ($Task | ConvertTo-Json -Depth 5)
+        # Write the file as UTF-8 with a byte order mark, in both editions, so that Windows PowerShell 5.1 reads it back correctly
+        [System.IO.File]::WriteAllText($PSCmdlet.GetUnresolvedProviderPathFromPSPath($OutFile), $Json, [System.Text.UTF8Encoding]::new($true))
+        # Report the result
+        Write-Verbose -Message ("Exported the task '" + $TaskName + "' to '" + $OutFile + "'.")
     }
 }
 # Get-OZOScheduledTask function
@@ -1082,14 +1119,21 @@ Function Get-OZOScheduledTask {
         .LINK
         https://github.com/onezeroone-dev/OZOTaskScheduler-PowerShell-Module/blob/main/Documentation/Get-OZOScheduledTask.md
         .NOTES
-        This function requires Administrator privileges. The task name is matched literally; wildcard characters aren't supported. The task can be in any Task Scheduler folder. If tasks with that name exist in more than one folder, the function logs an error and returns an object with only its Name property set.
+        This function requires Administrator privileges. The task name is matched literally; wildcard characters aren't supported. The task can be in any Task Scheduler folder. If tasks with that name exist in more than one folder, the function logs an error and returns an object with only its Name property set. Errors and warnings are written through OZOLogger; use -Verbose to see why the function made no change or failed.
     #>
     # Parameters
     [CmdLetBinding()] Param (
         [Parameter(Mandatory=$true,HelpMessage="Specifies the name of the scheduled task to get.")][String] $TaskName
     )
-    # Return an OZOTask object
-    $PSCmdlet.WriteObject(([OZOTask]::New($TaskName)))
+    # Get the task
+    [PSCustomObject] $ozoGetScheduledTask = [OZOTask]::new($TaskName)
+    # Determine if the task wasn't found in exactly one folder
+    If ($ozoGetScheduledTask.IsResolved() -eq $false) {
+        # Task wasn't found; explain the result
+        Write-Verbose -Message ("No task named '" + $TaskName + "' was found in exactly one Task Scheduler folder, so the object has only its Name property set.")
+    }
+    # Return the OZOTask object
+    $PSCmdlet.WriteObject($ozoGetScheduledTask)
 }
 # New-OZOScheduledTask function
 Function New-OZOScheduledTask {
@@ -1123,7 +1167,7 @@ Function New-OZOScheduledTask {
         .LINK
         https://github.com/onezeroone-dev/OZOTaskScheduler-PowerShell-Module/blob/main/Documentation/New-OZOScheduledTask.md
         .NOTES
-        This function requires Administrator privileges. The task name in the definition is matched literally. If a task with that name already exists in any Task Scheduler folder, the function makes no change. New tasks are created in the root folder.
+        This function requires Administrator privileges. The task name in the definition is matched literally. If a task with that name already exists in any Task Scheduler folder, the function makes no change. New tasks are created in the root folder. Errors and warnings are written through OZOLogger; use -Verbose to see why the function made no change or failed.
     #>
     # Parameters
     [CmdLetBinding(SupportsShouldProcess=$true)]Param (
@@ -1133,17 +1177,32 @@ Function New-OZOScheduledTask {
     )
     # Instantiate an OZOJsonTask object
     [PSCustomObject] $ozoJsonTask = ([OZOJsonTask]::new($JsonFile,$JsonString))
-    # Determine if the task does not exist and validates
-    If ($null -ne $ozoJsonTask -And $null -ne $ozoJsonTask.Task -And $ozoJsonTask.Task.Exists() -eq $false -And $ozoJsonTask.Task.Validates() -eq $true) {
-        # Task does not exist and validates; determine if ShouldProcess confirms creating it
-        If ($PSCmdlet.ShouldProcess($ozoJsonTask.Task.Name, "Create scheduled task")) {
-            # ShouldProcess confirms; register the task, which was already checked and validated above
-            $null = $ozoJsonTask.Task.RegisterTask($false)
-            # Determine if PassThru is set
-            If ($PassThru.IsPresent -eq $true) {
-                # PassThru is set; return the created task
-                $PSCmdlet.WriteObject((Get-OZOScheduledTask -TaskName $ozoJsonTask.Task.Name))
-            }
+    # Determine if the definition couldn't be read
+    If ($null -eq $ozoJsonTask.Task) {
+        # Definition couldn't be read; explain the no-op
+        Write-Verbose -Message "The task definition couldn't be read, so no task was created. The error is written through OZOLogger."
+    # ElseIf determine if a task with this name already exists
+    } ElseIf ($ozoJsonTask.Task.Exists() -eq $true) {
+        # Task already exists; explain the no-op
+        Write-Verbose -Message ("A task named '" + $ozoJsonTask.Task.Name + "' already exists, so no change was made. Use Set-OZOScheduledTask to replace it.")
+    # ElseIf determine if the definition fails validation
+    } ElseIf ($ozoJsonTask.Task.Validates() -eq $false) {
+        # Definition fails validation; explain the no-op
+        Write-Verbose -Message ("The definition for '" + $ozoJsonTask.Task.Name + "' failed validation, so no task was created. The reasons are written through OZOLogger.")
+    # ElseIf determine if ShouldProcess confirms creating the task
+    } ElseIf ($PSCmdlet.ShouldProcess($ozoJsonTask.Task.Name, "Create scheduled task")) {
+        # ShouldProcess confirms; determine if registering the task, which was already checked and validated above, succeeds
+        If ($ozoJsonTask.Task.RegisterTask($false) -eq $true) {
+            # Success
+            Write-Verbose -Message ("Created the task '" + $ozoJsonTask.Task.Name + "'.")
+        } Else {
+            # Failure; the error is written through OZOLogger
+            Write-Verbose -Message ("Failed to create the task '" + $ozoJsonTask.Task.Name + "'. The error is written through OZOLogger.")
+        }
+        # Determine if PassThru is set
+        If ($PassThru.IsPresent -eq $true) {
+            # PassThru is set; return the created task
+            $PSCmdlet.WriteObject((Get-OZOScheduledTask -TaskName $ozoJsonTask.Task.Name))
         }
     }
 }
@@ -1173,20 +1232,27 @@ Function Remove-OZOScheduledTask {
         .LINK
         https://github.com/onezeroone-dev/OZOTaskScheduler-PowerShell-Module/blob/main/Documentation/Remove-OZOScheduledTask.md
         .NOTES
-        This function requires Administrator privileges. The task name is matched literally; wildcard characters aren't supported. The task can be in any Task Scheduler folder. If tasks with that name exist in more than one folder, the function logs an error and makes no change.
+        This function requires Administrator privileges. The task name is matched literally; wildcard characters aren't supported. The task can be in any Task Scheduler folder. If tasks with that name exist in more than one folder, the function logs an error and makes no change. Errors and warnings are written through OZOLogger; use -Verbose to see why the function made no change or failed.
     #>
     # Parameters
     [CmdLetBinding(SupportsShouldProcess=$true,ConfirmImpact="High")]Param (
         [Parameter(Mandatory=$true,HelpMessage="Specifies the name of the scheduled task to remove.")][String]$TaskName
     )
     # Get the task
-    [PSCustomObject] $ozoGetScheduledTask = (Get-OZOScheduledTask -TaskName $TaskName)
-    # Determine if the task was found in exactly one folder
-    If ($ozoGetScheduledTask.IsResolved() -eq $true) {
-        # Task was found; determine if ShouldProcess confirms removing it
-        If ($PSCmdlet.ShouldProcess($TaskName, "Remove scheduled task")) {
-            # ShouldProcess confirms; call RemoveTask to disable and remove the task
-            $ozoGetScheduledTask.RemoveTask()
+    [PSCustomObject] $ozoGetScheduledTask = [OZOTask]::new($TaskName)
+    # Determine if the task wasn't found in exactly one folder
+    If ($ozoGetScheduledTask.IsResolved() -eq $false) {
+        # Task wasn't found; explain the no-op
+        Write-Verbose -Message ("No task named '" + $TaskName + "' was found in exactly one Task Scheduler folder, so no change was made.")
+    # ElseIf determine if ShouldProcess confirms removing the task
+    } ElseIf ($PSCmdlet.ShouldProcess($TaskName, "Remove scheduled task")) {
+        # ShouldProcess confirms; determine if disabling and removing the task succeeds
+        If ($ozoGetScheduledTask.UnregisterTask() -eq $true) {
+            # Success
+            Write-Verbose -Message ("Removed the task '" + $TaskName + "'.")
+        } Else {
+            # Failure; the error is written through OZOLogger
+            Write-Verbose -Message ("Failed to remove the task '" + $TaskName + "'. The error is written through OZOLogger.")
         }
     }
 }
@@ -1222,7 +1288,7 @@ Function Set-OZOScheduledTask {
         .LINK
         https://github.com/onezeroone-dev/OZOTaskScheduler-PowerShell-Module/blob/main/Documentation/Set-OZOScheduledTask.md
         .NOTES
-        This function requires Administrator privileges. The task name in the definition is matched literally, and the task can be in any Task Scheduler folder. If tasks with that name exist in more than one folder, the function logs an error and makes no change.
+        This function requires Administrator privileges. The task name in the definition is matched literally, and the task can be in any Task Scheduler folder. If tasks with that name exist in more than one folder, the function logs an error and makes no change. Errors and warnings are written through OZOLogger; use -Verbose to see why the function made no change or failed.
     #>
     # Parameters
     [CmdLetBinding(SupportsShouldProcess=$true)]Param (
@@ -1232,17 +1298,32 @@ Function Set-OZOScheduledTask {
     )
     # Instantiate an OZOJsonTask object
     [PSCustomObject] $ozoJsonTask = ([OZOJsonTask]::new($JsonFile,$JsonString))
-    # Determine if the task exists in exactly one folder and validates
-    If ($null -ne $ozoJsonTask -And $null -ne $ozoJsonTask.Task -And $null -ne $ozoJsonTask.Task.ResolveTask() -And $ozoJsonTask.Task.Validates() -eq $true) {
-        # Task exists in exactly one folder and validates; determine if ShouldProcess confirms updating it
-        If ($PSCmdlet.ShouldProcess($ozoJsonTask.Task.Name, "Update scheduled task")) {
-            # ShouldProcess confirms; replace the task in place, which was already found and validated above
-            $null = $ozoJsonTask.Task.RegisterTask($true)
-            # Determine if PassThru is set
-            If ($PassThru.IsPresent -eq $true) {
-                # PassThru is set; return the updated task
-                $PSCmdlet.WriteObject((Get-OZOScheduledTask -TaskName $ozoJsonTask.Task.Name))
-            }
+    # Determine if the definition couldn't be read
+    If ($null -eq $ozoJsonTask.Task) {
+        # Definition couldn't be read; explain the no-op
+        Write-Verbose -Message "The task definition couldn't be read, so no change was made. The error is written through OZOLogger."
+    # ElseIf determine if the task wasn't found in exactly one folder
+    } ElseIf ($null -eq $ozoJsonTask.Task.ResolveTask()) {
+        # Task wasn't found in exactly one folder; explain the no-op
+        Write-Verbose -Message ("No task named '" + $ozoJsonTask.Task.Name + "' was found in exactly one Task Scheduler folder, so no change was made. Use New-OZOScheduledTask to create it.")
+    # ElseIf determine if the definition fails validation
+    } ElseIf ($ozoJsonTask.Task.Validates() -eq $false) {
+        # Definition fails validation; explain the no-op
+        Write-Verbose -Message ("The definition for '" + $ozoJsonTask.Task.Name + "' failed validation, so no change was made. The reasons are written through OZOLogger.")
+    # ElseIf determine if ShouldProcess confirms updating the task
+    } ElseIf ($PSCmdlet.ShouldProcess($ozoJsonTask.Task.Name, "Update scheduled task")) {
+        # ShouldProcess confirms; determine if replacing the task in place, which was already found and validated above, succeeds
+        If ($ozoJsonTask.Task.RegisterTask($true) -eq $true) {
+            # Success
+            Write-Verbose -Message ("Replaced the task '" + $ozoJsonTask.Task.Name + "'.")
+        } Else {
+            # Failure; the existing task is unchanged and the error is written through OZOLogger
+            Write-Verbose -Message ("Failed to replace the task '" + $ozoJsonTask.Task.Name + "', so the existing task is unchanged. The error is written through OZOLogger.")
+        }
+        # Determine if PassThru is set
+        If ($PassThru.IsPresent -eq $true) {
+            # PassThru is set; return the updated task
+            $PSCmdlet.WriteObject((Get-OZOScheduledTask -TaskName $ozoJsonTask.Task.Name))
         }
     }
 }
