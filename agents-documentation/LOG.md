@@ -1,5 +1,14 @@
 # Log
 
+## 2026-12-03 (later): Merged; testing guidance clarified
+
+- The human squash-merged the docs branch into `main` ("documentation; no
+  release"); this repo's `main` is now Commela's reference.
+- The human ruled that docs-only changes need no test run, and that the
+  lab is for tests that need it. The integration test run above wasn't
+  needed for a docs-only change, though it did find the existing failure.
+  KNOWLEDGE.md now says which tests run where.
+
 ## 2026-12-03: Documentation brought to Microsoft Learn standard
 
 - Commela reviewed and then rewrote all comments, help and docs on branch

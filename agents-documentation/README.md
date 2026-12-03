@@ -42,6 +42,7 @@ Approved plans go in `plans/` (create it when the first one arrives), named
 - **Backwards compatibility:** the module is published. Keep function and
   parameter names, defaults and output shape; follow the global
   backwards-compatibility rules.
-- **Tests:** run the integration test (see
-  [KNOWLEDGE.md](KNOWLEDGE.md#environment-and-commands)) before every
-  handoff that changed code, and record the result in STATUS.md.
+- **Tests:** before every handoff that changed logic, run the tests (see
+  [KNOWLEDGE.md](KNOWLEDGE.md#environment-and-commands) for which tests run
+  where), and record the result in STATUS.md. Documentation-only changes
+  need a parse and link check, not a test run.

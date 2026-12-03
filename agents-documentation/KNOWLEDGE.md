@@ -17,7 +17,16 @@ Labels: **Verified** (observed or tested, with evidence) | **Inferred**
   `ConfirmImpact="High"`, so the test prompts. Use a runner script that sets
   `$global:ConfirmPreference = 'None'` first, and start it in a child
   process. **Verified** (2026-12-03).
-- **Where to run it:** the OZO AD lab Windows 11 client (OZO and OZOLogger
+- **Which tests to run where** (follows the global testing rules in
+  `~/Git/Orchestrator/claude/CLAUDE.md`, decided 2026-12-03):
+  - Documentation-only changes (comments, help, HelpMessage strings, `.md`
+    files): no test run. Check that the .psm1 parses and links resolve, and
+    say in the handoff that tests weren't run.
+  - The future Pester unit suite (PLAN M3): run it on the local workstation.
+    It must not need elevation or the lab.
+  - The integration test: run it in the lab, not on the workstation,
+    because it creates real scheduled tasks and needs elevation.
+- **Where to run the integration test:** the OZO AD lab Windows 11 client (OZO and OZOLogger
   are installed there). The full procedure is in
   `~/Git/Orchestrator/claude/labs/ozo-ad-lab.md`: copy `OZOTaskScheduler/`,
   `Documentation/` and `ozotaskscheduler-test.ps1` into the VM with
