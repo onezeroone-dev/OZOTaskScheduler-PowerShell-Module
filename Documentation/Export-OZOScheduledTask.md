@@ -19,7 +19,7 @@ Export-OZOScheduledTask
 
 ## Description
 
-The `Export-OZOScheduledTask` function writes the definition of a scheduled task to a JSON file, in the format that `New-OZOScheduledTask` and `Set-OZOScheduledTask` accept.
+The `Export-OZOScheduledTask` function writes the definition of a scheduled task to a JSON file, in the format that `New-OZOScheduledTask` and `Set-OZOScheduledTask` accept. If no task with that name exists, the function doesn't write a file.
 
 Use it to copy a task to another computer, or to keep a task that was created by hand in version control.
 
@@ -176,8 +176,6 @@ This function writes a file and returns no output.
 
 The following are bugs, not intended behaviour. Do not rely on them; they may change in a future version.
 
-- If no task with the specified name exists, the function still writes a file, with null values, and reports no error.
-- `-WhatIf` describes the operation as "Remove scheduled task". It doesn't remove anything; the message is wrong.
 - After a task's `OnceDateTime` has passed, a file exported from it can't be used while `Once` is `true`, because a date in the past fails validation.
 
 ## Related Links

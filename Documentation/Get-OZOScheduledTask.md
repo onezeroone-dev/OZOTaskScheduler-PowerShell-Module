@@ -88,12 +88,7 @@ This function returns an [OZOTask](OZOTask.md) object.
 - Errors and warnings are written through OZOLogger, not to the PowerShell error stream, so `-ErrorAction` and `try`/`catch` don't see them. See [Logging](../README.md#logging).
 - The task name is matched literally; wildcard characters aren't supported. The task can be in any Task Scheduler folder. If tasks with that name exist in more than one folder, the function logs an error and returns an object with only its Name property set.
 - Only the first action, and weekly, one-time, startup and logon triggers, are read. Other trigger types are skipped with a warning.
-
-### Known issues
-
-The following are bugs, not intended behaviour. Do not rely on them; they may change in a future version.
-
-- The function returns an object even when no task with the specified name exists. Check the result with `Exists()` rather than comparing it with `$null`.
+- The function returns an object even when no task with the specified name exists. Check the result with its `Exists()` method rather than comparing it with `$null`.
 
 ## Related Links
 

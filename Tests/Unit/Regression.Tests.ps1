@@ -54,4 +54,34 @@ Describe "Regression tests" {
             $script:OZOTestTasks.Count | Should -Be 3
         }
     }
+
+    Describe "Bug 2: functions don't act on a task that doesn't exist" {
+        It "Export-OZOScheduledTask writes no file for a missing task" {
+            $OutFile = Join-Path -Path $TestDrive -ChildPath "Missing.json"
+            Export-OZOScheduledTask -TaskName "Missing" -OutFile $OutFile
+            Test-Path -LiteralPath $OutFile | Should -BeFalse
+        }
+        It "<Command> -PassThru returns nothing for a missing task" -ForEach @(
+            @{ Command = "Disable-OZOScheduledTask" }
+            @{ Command = "Enable-OZOScheduledTask" }
+        ) {
+            & $Command -TaskName "Missing" -PassThru | Should -BeNullOrEmpty
+        }
+        It "Disable-OZOScheduledTask -PassThru returns nothing for a name that exists in more than one folder" {
+            $script:OZOTestTasks.Add((New-OZOTestScheduledTask -TaskName "Backup" -TaskPath "\A\"))
+            $script:OZOTestTasks.Add((New-OZOTestScheduledTask -TaskName "Backup" -TaskPath "\B\"))
+            Disable-OZOScheduledTask -TaskName "Backup" -PassThru | Should -BeNullOrEmpty
+        }
+    }
+
+    Describe "Bug 3: Export-OZOScheduledTask describes its operation correctly" {
+        It "passes 'Export scheduled task' to ShouldProcess" {
+            # WhatIf messages go to the host and can't be captured in Windows PowerShell 5.1, so read the action text from the source
+            $Psm1Path = Join-Path -Path $PSScriptRoot -ChildPath "..\..\OZOTaskScheduler\OZOTaskScheduler.psm1"
+            $Ast = [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path -LiteralPath $Psm1Path).ProviderPath, [ref]$null, [ref]$null)
+            $Export = $Ast.Find({ Param ($Node) $Node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $Node.Name -eq "Export-OZOScheduledTask" }, $true)
+            $Call = $Export.Find({ Param ($Node) $Node -is [System.Management.Automation.Language.InvokeMemberExpressionAst] -and $Node.Member.Value -eq "ShouldProcess" }, $true)
+            $Call.Arguments[1].Value | Should -BeExactly "Export scheduled task"
+        }
+    }
 }

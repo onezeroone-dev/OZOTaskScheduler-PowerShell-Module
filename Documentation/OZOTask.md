@@ -77,7 +77,7 @@ This example gets the task and lists one row for each weekday it's scheduled on.
 | `Exists()` | Returns True if a task with this exact name is registered in any Task Scheduler folder. |
 | `GetExistingTask()` | (Hidden) Populates the properties from the registered task. |
 | `GetPriorityValue()` | (Hidden) Returns `Settings.Priority` as an Int32 from 0 to 10. `Normal`, a missing value and an unrecognized value all become 7. |
-| `GetSettingsParameters()` | (Hidden) Returns a Hashtable of parameters for `New-ScheduledTaskSettingsSet`. |
+| `IsResolved()` | (Hidden) Returns True if the task was found by name in exactly one folder when the object was created. The functions use it to decide whether to act on the task. | (Hidden) Returns a Hashtable of parameters for `New-ScheduledTaskSettingsSet`. |
 | `RemoveTask()` | Disables and unregisters the task if its name exists in exactly one folder, without prompting. |
 | `UpdateTask()` | Calls `RemoveTask()` and then `AddTask()`. |
 | `Validates()` | Returns True if the definition can be registered. Also fills defaults; see Remarks. |

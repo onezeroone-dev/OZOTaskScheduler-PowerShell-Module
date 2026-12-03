@@ -289,6 +289,11 @@ Class OZOTask {
         # No task was found; return null
         return $null
     }
+    # METHODS: IsResolved method
+    Hidden [Boolean] IsResolved() {
+        # Return true if the task was found by name in exactly one folder when the object was created
+        return ([String]::IsNullOrEmpty($this.TaskPath) -eq $false)
+    }
     # METHODS: GetExistingTask method
     Hidden [Void] GetExistingTask() {
         # Get the task, if its name is unique
@@ -833,7 +838,7 @@ Function Disable-OZOScheduledTask {
         .SYNOPSIS
         Disables a scheduled task.
         .DESCRIPTION
-        The Disable-OZOScheduledTask function disables a Windows scheduled task by name, so that its triggers no longer start it. If no task with that name exists, the function makes no change.
+        The Disable-OZOScheduledTask function disables a Windows scheduled task by name, so that its triggers no longer start it. If no task with that name exists, the function makes no change and returns no output, even when you use PassThru.
         .PARAMETER TaskName
         Specifies the name of the scheduled task to disable.
         .PARAMETER PassThru
@@ -863,9 +868,9 @@ Function Disable-OZOScheduledTask {
     )
     # Get the task
     [PSCustomObject] $ozoGetScheduledTask = (Get-OZOScheduledTask -TaskName $TaskName)
-    # Determine if the task is not null
-    If ($null -ne $ozoGetScheduledTask) {
-        # Task is not null; determine if ShouldProcess confirms disabling it
+    # Determine if the task was found in exactly one folder
+    If ($ozoGetScheduledTask.IsResolved() -eq $true) {
+        # Task was found; determine if ShouldProcess confirms disabling it
         If ($PSCmdlet.ShouldProcess($TaskName, "Disable scheduled task")) {
             # ShouldProcess confirms; call DisableTask to disable the task
             $ozoGetScheduledTask.DisableTask()
@@ -883,7 +888,7 @@ Function Enable-OZOScheduledTask {
         .SYNOPSIS
         Enables a scheduled task.
         .DESCRIPTION
-        The Enable-OZOScheduledTask function enables a Windows scheduled task by name, so that its triggers start it again. If no task with that name exists, the function makes no change.
+        The Enable-OZOScheduledTask function enables a Windows scheduled task by name, so that its triggers start it again. If no task with that name exists, the function makes no change and returns no output, even when you use PassThru.
         .PARAMETER TaskName
         Specifies the name of the scheduled task to enable.
         .PARAMETER PassThru
@@ -913,9 +918,9 @@ Function Enable-OZOScheduledTask {
     )
     # Get the task
     [PSCustomObject] $ozoGetScheduledTask = (Get-OZOScheduledTask -TaskName $TaskName)
-    # Determine if the task is not null
-    If ($null -ne $ozoGetScheduledTask) {
-        # Task is not null; determine if ShouldProcess confirms enabling it
+    # Determine if the task was found in exactly one folder
+    If ($ozoGetScheduledTask.IsResolved() -eq $true) {
+        # Task was found; determine if ShouldProcess confirms enabling it
         If ($PSCmdlet.ShouldProcess($TaskName, "Enable scheduled task")) {
             # ShouldProcess confirms; call EnableTask to enable the task
             $ozoGetScheduledTask.EnableTask()
@@ -933,7 +938,7 @@ Function Export-OZOScheduledTask {
         .SYNOPSIS
         Exports a scheduled task to a JSON definition file.
         .DESCRIPTION
-        The Export-OZOScheduledTask function writes the definition of a scheduled task to a JSON file, in the format that New-OZOScheduledTask and Set-OZOScheduledTask accept.
+        The Export-OZOScheduledTask function writes the definition of a scheduled task to a JSON file, in the format that New-OZOScheduledTask and Set-OZOScheduledTask accept. If no task with that name exists, the function doesn't write a file.
         .PARAMETER OutFile
         Specifies the path of the JSON file to write. An existing file is overwritten.
         .PARAMETER TaskName
@@ -961,10 +966,10 @@ Function Export-OZOScheduledTask {
     )
     # Get the task
     [PSCustomObject] $ozoGetScheduledTask = (Get-OZOScheduledTask -TaskName $TaskName)
-    # Determine if the task is not null
-    If ($null -ne $ozoGetScheduledTask) {
-        # Task is not null; determine if ShouldProcess confirms exporting it
-        If ($PSCmdlet.ShouldProcess($TaskName, "Remove scheduled task")) {
+    # Determine if the task was found in exactly one folder
+    If ($ozoGetScheduledTask.IsResolved() -eq $true) {
+        # Task was found; determine if ShouldProcess confirms exporting it
+        If ($PSCmdlet.ShouldProcess($TaskName, "Export scheduled task")) {
             # ShouldProcess confirms; get the OnceDateTime
             [PSCustomObject] $OnceDateTime = @{DateTime=$ozoGetScheduledTask.OnceDateTime.DateTime;RandomDelay=$ozoGetScheduledTask.OnceDateTime.RandomDelay}
             # Get the Schedules
@@ -1079,7 +1084,7 @@ Function Remove-OZOScheduledTask {
         .SYNOPSIS
         Disables and removes a scheduled task.
         .DESCRIPTION
-        The Remove-OZOScheduledTask function disables a scheduled task and then unregisters it. It asks for confirmation by default. If no task with that name exists, the function makes no change.
+        The Remove-OZOScheduledTask function disables a scheduled task and then unregisters it. It asks for confirmation by default. If no task with that name exists, the function makes no change and doesn't ask for confirmation.
         .PARAMETER TaskName
         Specifies the name of the scheduled task to remove.
         .PARAMETER WhatIf
@@ -1107,9 +1112,9 @@ Function Remove-OZOScheduledTask {
     )
     # Get the task
     [PSCustomObject] $ozoGetScheduledTask = (Get-OZOScheduledTask -TaskName $TaskName)
-    # Determine if the task is not null
-    If ($null -ne $ozoGetScheduledTask) {
-        # Task is not null; determine if ShouldProcess confirms removing it
+    # Determine if the task was found in exactly one folder
+    If ($ozoGetScheduledTask.IsResolved() -eq $true) {
+        # Task was found; determine if ShouldProcess confirms removing it
         If ($PSCmdlet.ShouldProcess($TaskName, "Remove scheduled task")) {
             # ShouldProcess confirms; call RemoveTask to disable and remove the task
             $ozoGetScheduledTask.RemoveTask()

@@ -19,7 +19,7 @@ Enable-OZOScheduledTask
 
 ## Description
 
-The `Enable-OZOScheduledTask` function enables a Windows scheduled task by name, so that its triggers start it again. If no task with that name exists, the function makes no change.
+The `Enable-OZOScheduledTask` function enables a Windows scheduled task by name, so that its triggers start it again. If no task with that name exists, the function makes no change and returns no output, even when you use PassThru.
 
 ## Examples
 
@@ -185,12 +185,6 @@ When you use the `PassThru` parameter, this function returns an [OZOTask](OZOTas
 - This function requires Administrator privileges. The module itself can be imported only in an elevated session.
 - Errors and warnings are written through OZOLogger, not to the PowerShell error stream, so `-ErrorAction` and `try`/`catch` don't see them. See [Logging](../README.md#logging).
 - The task name is matched literally; wildcard characters aren't supported. The task can be in any Task Scheduler folder. If tasks with that name exist in more than one folder, the function logs an error and makes no change.
-
-### Known issues
-
-The following are bugs, not intended behaviour. Do not rely on them; they may change in a future version.
-
-- If no task with the specified name exists and you use `PassThru`, the function returns an `OZOTask` object with only its `Name` property set, and reports no error.
 
 ## Related Links
 

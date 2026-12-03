@@ -18,7 +18,7 @@ Remove-OZOScheduledTask
 
 ## Description
 
-The `Remove-OZOScheduledTask` function disables a scheduled task and then unregisters it. It asks for confirmation by default. If no task with that name exists, the function makes no change.
+The `Remove-OZOScheduledTask` function disables a scheduled task and then unregisters it. It asks for confirmation by default. If no task with that name exists, the function makes no change and doesn't ask for confirmation.
 
 ## Examples
 
