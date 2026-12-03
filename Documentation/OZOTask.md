@@ -36,7 +36,7 @@ This example gets the task and lists one row for each weekday it's scheduled on.
 - When you create an `OZOTask` by name, the constructor reads the registered task, if there is one, into the object's properties. Only the first action, and weekly, one-time, startup and logon triggers, are read; other trigger types are skipped with a warning. `User` isn't read yet.
 - `Validates()` checks the definition and also fills gaps in it: it sets `Directory` to the script's folder when it's empty, applies the default `Settings` when `Settings` is null, replaces an unknown `Compatibility` with `Win8`, and clears an unsupported `MultipleInstances`.
 - `AddTask()` runs `.ps1` scripts with `powershell.exe` and all other files with `cmd.exe`. Tasks with `Scheduled`, `Once` or `AtReboot` triggers run as `User`. A task with only an `AtLogon` trigger is registered without a user. When `AtLogon` is combined with `Scheduled` or `Once`, the logon trigger isn't created.
-- `RemoveTask()` and `UpdateTask()` don't ask for confirmation; `Remove-OZOScheduledTask` does.
+- The task name is matched literally; wildcard characters aren't supported. `Exists()` looks in every Task Scheduler folder. `DisableTask()`, `EnableTask()` and `RemoveTask()`, and reading a task by name, act only when the name exists in exactly one folder; when it exists in more than one, they log an error and change nothing.
 - Errors and warnings are written through OZOLogger, not to the PowerShell error stream.
 
 ## Constructors
@@ -72,13 +72,13 @@ This example gets the task and lists one row for each weekday it's scheduled on.
 | Name | Description |
 |------|-------------|
 | `AddTask()` | Registers the task if it doesn't exist and `Validates()` returns True. Returns nothing. |
-| `DisableTask()` | Disables the task if it exists. |
-| `EnableTask()` | Enables the task if it exists. |
-| `Exists()` | Returns True if a task with this name is registered. |
+| `DisableTask()` | Disables the task if its name exists in exactly one folder. |
+| `EnableTask()` | Enables the task if its name exists in exactly one folder. |
+| `Exists()` | Returns True if a task with this exact name is registered in any Task Scheduler folder. |
 | `GetExistingTask()` | (Hidden) Populates the properties from the registered task. |
 | `GetPriorityValue()` | (Hidden) Returns `Settings.Priority` as an Int32 from 0 to 10. `Normal`, a missing value and an unrecognized value all become 7. |
 | `GetSettingsParameters()` | (Hidden) Returns a Hashtable of parameters for `New-ScheduledTaskSettingsSet`. |
-| `RemoveTask()` | Disables and unregisters the task if it exists, without prompting. |
+| `RemoveTask()` | Disables and unregisters the task if its name exists in exactly one folder, without prompting. |
 | `UpdateTask()` | Calls `RemoveTask()` and then `AddTask()`. |
 | `Validates()` | Returns True if the definition can be registered. Also fills defaults; see Remarks. |
 

@@ -86,6 +86,7 @@ This function returns an [OZOTask](OZOTask.md) object.
 
 - This function requires Administrator privileges. The module itself can be imported only in an elevated session.
 - Errors and warnings are written through OZOLogger, not to the PowerShell error stream, so `-ErrorAction` and `try`/`catch` don't see them. See [Logging](../README.md#logging).
+- The task name is matched literally; wildcard characters aren't supported. The task can be in any Task Scheduler folder. If tasks with that name exist in more than one folder, the function logs an error and returns an object with only its Name property set.
 - Only the first action, and weekly, one-time, startup and logon triggers, are read. Other trigger types are skipped with a warning.
 
 ### Known issues

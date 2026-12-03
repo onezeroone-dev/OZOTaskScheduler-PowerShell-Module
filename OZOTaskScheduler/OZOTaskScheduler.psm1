@@ -98,6 +98,8 @@ Class OZOTask {
     [OZOOnceDateTime] $OnceDateTime = $null
     # PROPERTIES: Hidden PSCustomObjects
     Hidden [PSCustomObject] $ozoLogger = $null
+    # PROPERTIES: Hidden Strings
+    Hidden [String] $TaskPath = $null
     # PROPERTIES: PSCustomObjects
     [PSCustomObject] $Settings  = $null
     # PROPERTIES: OZOSchedule Lists
@@ -253,23 +255,47 @@ Class OZOTask {
     }
     # METHODS: Exists method
     [Boolean] Exists() {
-        # Control variable
-        [Boolean] $Return = $true
-        # Determine if the task exists
-        If ([Boolean](Get-ScheduledTask -TaskName $this.Name -ErrorAction SilentlyContinue) -eq $false) {
-            # Task does not exist; set return
-            $Return = $false
+        # Return true if a task with this name is registered in any folder
+        return ($this.FindTasks().Count -gt 0)
+    }
+    # METHODS: FindTasks method
+    Hidden [Object[]] FindTasks() {
+        # Local variables
+        [String] $LiteralName = $this.Name
+        # Determine if Name is null or empty
+        If ([String]::IsNullOrEmpty($LiteralName) -eq $true) {
+            # Name is null or empty; no task can match
+            return @()
         }
-        # Return
-        Return $Return
+        # Get the tasks with this exact name in every folder; escape wildcard characters so the name isn't treated as a pattern, and compare names exactly as well
+        return @(Get-ScheduledTask -TaskName ([WildcardPattern]::Escape($LiteralName)) -ErrorAction SilentlyContinue | Where-Object {$_.TaskName -eq $LiteralName})
+    }
+    # METHODS: ResolveTask method
+    Hidden [Object] ResolveTask() {
+        # Get the tasks with this exact name in every folder
+        [Object[]] $Tasks = $this.FindTasks()
+        # Determine if the name exists in more than one folder
+        If ($Tasks.Count -gt 1) {
+            # Name exists in more than one folder; log an error and return null so that no task is changed
+            $this.ozoLogger.Write(($this.Name + " exists in more than one Task Scheduler folder (" + (($Tasks | ForEach-Object {$_.TaskPath}) -join ", ") + "), so no change was made. Task names must be unique to be managed by this module."),"Error")
+            return $null
+        }
+        # Determine if exactly one task was found
+        If ($Tasks.Count -eq 1) {
+            # One task was found; remember its folder and return it
+            $this.TaskPath = $Tasks[0].TaskPath
+            return $Tasks[0]
+        }
+        # No task was found; return null
+        return $null
     }
     # METHODS: GetExistingTask method
     Hidden [Void] GetExistingTask() {
-        # Determine if the task exists
-        If ([Boolean]($ScheduledTask = Get-ScheduledTask -TaskName $this.Name -ErrorAction SilentlyContinue) -eq $true) {
-            # Task exists; get the task to populate properties from
-            $ScheduledTask = (Get-ScheduledTask -TaskName $this.Name)
-            # Populate Disabled
+        # Get the task, if its name is unique
+        $ScheduledTask = $this.ResolveTask()
+        # Determine if the task was found
+        If ($null -ne $ScheduledTask) {
+            # Task was found; populate Disabled
             $this.Disabled = -Not [Boolean]$ScheduledTask.Settings.Enabled
             # Populate Settings
             $this.Settings = [PSCustomObject]@{
@@ -653,11 +679,13 @@ Class OZOTask {
     }
     # METHODS: EnableTask method
     [Void] EnableTask() {
-        # Determine if the task exists
-        If ($this.Exists() -eq $true) {
-            # Task exists; try to enable it
+        # Get the task, if its name is unique
+        $ScheduledTask = $this.ResolveTask()
+        # Determine if the task was found
+        If ($null -ne $ScheduledTask) {
+            # Task was found; try to enable it
             Try {
-                Enable-ScheduledTask -TaskName $this.Name -ErrorAction Stop
+                $null = Enable-ScheduledTask -InputObject $ScheduledTask -ErrorAction Stop
                 # Success
             } Catch {
                 # Failure; log an error
@@ -667,11 +695,13 @@ Class OZOTask {
     }
     # METHODS: DisableTask method
     [Void] DisableTask() {
-        # Determine if the task exists
-        If ($this.Exists() -eq $true) {
-            # Task exists; try to disable it
+        # Get the task, if its name is unique
+        $ScheduledTask = $this.ResolveTask()
+        # Determine if the task was found
+        If ($null -ne $ScheduledTask) {
+            # Task was found; try to disable it
             Try {
-                Disable-ScheduledTask -TaskName $this.Name -ErrorAction Stop
+                $null = Disable-ScheduledTask -InputObject $ScheduledTask -ErrorAction Stop
                 # Success
             } Catch {
                 # Failure; log an error
@@ -681,13 +711,21 @@ Class OZOTask {
     }
     # METHODS: RemoveTask method
     [Void] RemoveTask() {
-        # Determine if the task exists
-        If ($this.Exists() -eq $true) {
-            # Task exists; call DisableTask to disable it
-            $this.DisableTask()
+        # Get the task, if its name is unique
+        $ScheduledTask = $this.ResolveTask()
+        # Determine if the task was found
+        If ($null -ne $ScheduledTask) {
+            # Task was found; try to disable it
+            Try {
+                $null = Disable-ScheduledTask -InputObject $ScheduledTask -ErrorAction Stop
+                # Success
+            } Catch {
+                # Failure; log an error
+                $this.ozoLogger.Write(("Failed to disable the " + $this.Name + " task with error " + $_ + "."), "Error")
+            }
             # Try to unregister the task
             Try {
-                Unregister-ScheduledTask -TaskName $this.Name -Confirm:$false -ErrorAction Stop
+                Unregister-ScheduledTask -InputObject $ScheduledTask -Confirm:$false -ErrorAction Stop
                 # Success
             } Catch {
                 # Failure; log an error
@@ -816,7 +854,7 @@ Function Disable-OZOScheduledTask {
         .LINK
         https://github.com/onezeroone-dev/OZOTaskScheduler-PowerShell-Module/blob/main/Documentation/Disable-OZOScheduledTask.md
         .NOTES
-        This function requires Administrator privileges.
+        This function requires Administrator privileges. The task name is matched literally; wildcard characters aren't supported. The task can be in any Task Scheduler folder. If tasks with that name exist in more than one folder, the function logs an error and makes no change.
     #>
     # Parameters
     [CmdLetBinding(SupportsShouldProcess=$true)] Param (
@@ -866,7 +904,7 @@ Function Enable-OZOScheduledTask {
         .LINK
         https://github.com/onezeroone-dev/OZOTaskScheduler-PowerShell-Module/blob/main/Documentation/Enable-OZOScheduledTask.md
         .NOTES
-        This function requires Administrator privileges.
+        This function requires Administrator privileges. The task name is matched literally; wildcard characters aren't supported. The task can be in any Task Scheduler folder. If tasks with that name exist in more than one folder, the function logs an error and makes no change.
     #>
     # Parameters
     [CmdLetBinding(SupportsShouldProcess=$true)] Param (
@@ -914,7 +952,7 @@ Function Export-OZOScheduledTask {
         .LINK
         https://github.com/onezeroone-dev/OZOTaskScheduler-PowerShell-Module/blob/main/Documentation/Export-OZOScheduledTask.md
         .NOTES
-        This function requires Administrator privileges.
+        This function requires Administrator privileges. The task name is matched literally; wildcard characters aren't supported. The task can be in any Task Scheduler folder. If tasks with that name exist in more than one folder, the function logs an error and makes no change.
     #>
     # Parameters
     [CmdLetBinding(SupportsShouldProcess=$true)] Param (
@@ -970,7 +1008,7 @@ Function Get-OZOScheduledTask {
         .LINK
         https://github.com/onezeroone-dev/OZOTaskScheduler-PowerShell-Module/blob/main/Documentation/Get-OZOScheduledTask.md
         .NOTES
-        This function requires Administrator privileges.
+        This function requires Administrator privileges. The task name is matched literally; wildcard characters aren't supported. The task can be in any Task Scheduler folder. If tasks with that name exist in more than one folder, the function logs an error and returns an object with only its Name property set.
     #>
     # Parameters
     [CmdLetBinding()] Param (
@@ -1011,7 +1049,7 @@ Function New-OZOScheduledTask {
         .LINK
         https://github.com/onezeroone-dev/OZOTaskScheduler-PowerShell-Module/blob/main/Documentation/New-OZOScheduledTask.md
         .NOTES
-        This function requires Administrator privileges.
+        This function requires Administrator privileges. The task name in the definition is matched literally. If a task with that name already exists in any Task Scheduler folder, the function makes no change. New tasks are created in the root folder.
     #>
     # Parameters
     [CmdLetBinding(SupportsShouldProcess=$true)]Param (
@@ -1061,7 +1099,7 @@ Function Remove-OZOScheduledTask {
         .LINK
         https://github.com/onezeroone-dev/OZOTaskScheduler-PowerShell-Module/blob/main/Documentation/Remove-OZOScheduledTask.md
         .NOTES
-        This function requires Administrator privileges.
+        This function requires Administrator privileges. The task name is matched literally; wildcard characters aren't supported. The task can be in any Task Scheduler folder. If tasks with that name exist in more than one folder, the function logs an error and makes no change.
     #>
     # Parameters
     [CmdLetBinding(SupportsShouldProcess=$true,ConfirmImpact="High")]Param (
@@ -1110,7 +1148,7 @@ Function Set-OZOScheduledTask {
         .LINK
         https://github.com/onezeroone-dev/OZOTaskScheduler-PowerShell-Module/blob/main/Documentation/Set-OZOScheduledTask.md
         .NOTES
-        This function requires Administrator privileges.
+        This function requires Administrator privileges. The task name in the definition is matched literally, and the task can be in any Task Scheduler folder. If tasks with that name exist in more than one folder, the function logs an error and makes no change.
     #>
     # Parameters
     [CmdLetBinding(SupportsShouldProcess=$true)]Param (

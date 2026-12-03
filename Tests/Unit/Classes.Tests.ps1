@@ -129,7 +129,7 @@ Describe "OZOTaskScheduler classes" {
                 $Task.Validates() | Should -BeTrue
                 $Task.Settings.MultipleInstances | Should -BeNullOrEmpty
             }
-            Get-OZOTestLogMessage -Level Warning | Should -Match "MultipleInstances value 'Sometimes' is not supported"
+            (Get-OZOTestLogMessage -Level Warning) -join "`n" | Should -Match "MultipleInstances value 'Sometimes' is not supported"
         }
     }
 
@@ -175,7 +175,7 @@ Describe "OZOTaskScheduler classes" {
                 $Task = [OZOTask]::new("Example", "", "", "", $false, [PSCustomObject]@{ Compatibility = "Win8"; ExecutionTimeLimit = "forever" }, "SYSTEM", $false, $true, $false, $null, $false, $null)
                 $Task.GetSettingsParameters().ContainsKey("ExecutionTimeLimit") | Should -BeFalse
             }
-            Get-OZOTestLogMessage -Level Warning | Should -Match "ExecutionTimeLimit value 'forever' is not a valid duration"
+            (Get-OZOTestLogMessage -Level Warning) -join "`n" | Should -Match "ExecutionTimeLimit value 'forever' is not a valid duration"
         }
         It "maps the Allow* and Dont* keys to the New-ScheduledTaskSettingsSet switches" {
             InModuleScope OZOTaskScheduler {

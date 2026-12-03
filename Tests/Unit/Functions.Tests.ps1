@@ -128,7 +128,7 @@ Describe "OZOTaskScheduler functions" {
         It "warns about an unsupported trigger type" {
             $script:OZOTestTasks.Add((New-OZOTestScheduledTask -TaskName "Example" -Trigger ([PSCustomObject]@{ CimClass = [PSCustomObject]@{ CimClassName = "MSFT_TaskIdleTrigger" }; RandomDelay = $null })))
             $null = Get-OZOScheduledTask -TaskName "Example"
-            Get-OZOTestLogMessage -Level Warning | Should -Match "unsupported trigger type: MSFT_TaskIdleTrigger"
+            (Get-OZOTestLogMessage -Level Warning) -join "`n" | Should -Match "unsupported trigger type: MSFT_TaskIdleTrigger"
         }
         It "returns an object whose Exists() is false for a task that doesn't exist" {
             $Task = Get-OZOScheduledTask -TaskName "Missing"

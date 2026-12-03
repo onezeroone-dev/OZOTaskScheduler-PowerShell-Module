@@ -106,7 +106,7 @@ value. **Verified** against Microsoft Learn (TaskSettings.DeleteExpiredTaskAfter
 | 9 | AtLogon-only principal unverified | Open (lab) |
 | 10 | Past OnceDateTime blocks Set | Open (decision: warn and skip) |
 | 11 | Style nits; unused `OZO` in RequiredModules | Open |
-| C1 | `TaskName` is a wildcard and matches every folder (Critical) | Open |
+| C1 | `TaskName` is a wildcard and matches every folder (Critical) | Fixed (commit 3) |
 | I1 | A `Settings` block without `Compatibility` throws | Open |
 | I2 | Weekly `StartTime` read back in the current culture (5.1 de-DE: 8 PM becomes 8 AM) | Open |
 | I3 | Script path treated as a wildcard; a folder accepted as a script | Open |
