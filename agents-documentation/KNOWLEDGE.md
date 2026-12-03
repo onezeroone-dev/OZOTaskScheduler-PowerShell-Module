@@ -103,7 +103,7 @@ value. **Verified** against Microsoft Learn (TaskSettings.DeleteExpiredTaskAfter
 | 6 | `GetExistingTask` logs `$_` outside a Catch; repeated Get calls | Fixed (commit 9) |
 | 7 | `Validates` throws when Script and Directory are empty | Fixed (commit 5) |
 | 8 | Integration test prompts at Remove | Fixed (commit 2) |
-| 9 | AtLogon-only principal unverified | Open (lab) |
+| 9 | AtLogon-only principal unverified | Verified and documented (commit 13); whether to set a principal is still the human's decision |
 | 10 | Past OnceDateTime blocks Set | Fixed (commit 12): warn and skip, as decided; still rejected when Once is the only weekly/one-time/startup trigger |
 | 11 | Style nits; unused `OZO` in RequiredModules | Open |
 | C1 | `TaskName` is a wildcard and matches every folder (Critical) | Fixed (commit 3) |
@@ -129,5 +129,15 @@ value. **Verified** against Microsoft Learn (TaskSettings.DeleteExpiredTaskAfter
   unregisters. In the lab on 2026-12-03, a task's `LastRunTime` and
   `LastTaskResult` (Get-ScheduledTaskInfo) and a custom ACE added to its
   security descriptor (via the Schedule.Service COM object) were all
-  unchanged after `Set`. **Verified** (OZO AD lab client, 5.1).- Tasks created from JSON always run as `SYSTEM` and always get
+  unchanged after `Set`. **Verified** (OZO AD lab client, 5.1).- **AtLogon-only tasks (bug 9).** Registered without `-User`, so Task
+  Scheduler uses the registering account: in the lab on 2026-12-03, as
+  `CONTOSO\Administrator` from an elevated session, the task got
+  `Principal.UserId` = Administrator (SID ...-500), `LogonType`
+  `InteractiveToken` ("Run only when user is logged on"), `RunLevel`
+  `Limited`, and a `LogonTrigger` with no `UserId` (any user's logon).
+  **Verified**. Consequence: it fires at any user's logon but runs as the
+  registering admin, only while that admin is logged on, not as the user who
+  logged on. **Inferred** (no second-user logon was tested). Setting an
+  explicit principal (for example `GroupId` BUILTIN\Users, `LogonType`
+  Interactive) is an open decision for the human.- Tasks created from JSON with a `Scheduled`, `Once` or `AtReboot` trigger run as `SYSTEM`, and every task gets
   `StartWhenAvailable`. **Verified** by Commela from the code.
