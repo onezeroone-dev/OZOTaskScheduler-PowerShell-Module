@@ -873,7 +873,7 @@ Class OZOJsonTask {
             # Determine if JsonFile is not null or empty
             If ([String]::IsNullOrEmpty($JsonFile) -eq $false) {
                 # JsonFile is provided; read and convert it
-                $this.Json = (Get-Content -Path $JsonFile -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop)
+                $this.Json = (Get-Content -LiteralPath $JsonFile -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop)
             # ElseIf determine if JsonString is not null or empty
             } ElseIf ([String]::IsNullOrEmpty($JsonString) -eq $false) {
                 # JsonString is provided; convert it
@@ -1039,8 +1039,8 @@ Function Export-OZOScheduledTask {
         If ($PSCmdlet.ShouldProcess($TaskName, "Export scheduled task")) {
             # ShouldProcess confirms; get the OnceDateTime
             [PSCustomObject] $OnceDateTime = @{DateTime=$ozoGetScheduledTask.OnceDateTime.DateTime;RandomDelay=$ozoGetScheduledTask.OnceDateTime.RandomDelay}
-            # Get the Schedules
-            [System.Collections.Generic.List[PSCustomObject]] $Schedules = @($ozoGetScheduledTask.OZOSchedules | Select-Object -Property WeekDay,StartTime,RandomDelay)
+            # Get the Schedules as a plain array; in Windows PowerShell 5.1, converting a single schedule to a typed list nests it, and ConvertTo-Json then writes it as {"value":[...],"Count":1}
+            [Object[]] $Schedules = @($ozoGetScheduledTask.OZOSchedules | Select-Object -Property WeekDay,StartTime,RandomDelay)
             # Build the task definition
             [PSCustomObject] $Task = [PSCustomObject]@{
                 Name = $ozoGetScheduledTask.Name
@@ -1056,8 +1056,10 @@ Function Export-OZOScheduledTask {
                 Scheduled = $ozoGetScheduledTask.Scheduled
                 Schedules = $Schedules
             }
-            # Export to the specified JSON file
-            $Task | ConvertTo-Json | Out-File -FilePath $OutFile
+            # Convert the definition to JSON; the depth covers Settings.IdleSettings
+            [String] $Json = ($Task | ConvertTo-Json -Depth 5)
+            # Write the file as UTF-8 with a byte order mark, in both editions, so that Windows PowerShell 5.1 reads it back correctly
+            [System.IO.File]::WriteAllText($PSCmdlet.GetUnresolvedProviderPathFromPSPath($OutFile), $Json, [System.Text.UTF8Encoding]::new($true))
         }
     }
 }

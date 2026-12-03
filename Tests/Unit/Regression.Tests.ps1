@@ -268,4 +268,40 @@ Describe "Regression tests" {
             @(Get-OZOTestLogMessage -Level Warning).Count | Should -Be 1
         }
     }
+
+    Describe "I5 and I7: Export writes the same JSON in both editions" {
+        BeforeEach {
+            $script:Definition.Scheduled = $true
+            $script:Definition.Schedules = @([PSCustomObject]@{ WeekDay = "Monday"; StartTime = "8:00 AM"; RandomDelay = 0 })
+            New-OZOScheduledTask -JsonString ($script:Definition | ConvertTo-Json -Depth 5 -Compress)
+            $script:OutFile = Join-Path -Path $TestDrive -ChildPath "Export.json"
+        }
+        It "writes a single weekly schedule as a list of one schedule" {
+            Export-OZOScheduledTask -TaskName "Example" -OutFile $script:OutFile
+            $Exported = Get-Content -LiteralPath $script:OutFile -Raw | ConvertFrom-Json
+            @($Exported.Schedules).Count | Should -Be 1
+            @($Exported.Schedules)[0].WeekDay | Should -Be "Monday"
+            @($Exported.Schedules)[0].StartTime | Should -Be "8:00 AM"
+        }
+        It "writes UTF-8 with a byte order mark" {
+            Export-OZOScheduledTask -TaskName "Example" -OutFile $script:OutFile
+            $Bytes = [System.IO.File]::ReadAllBytes($script:OutFile)
+            $Bytes[0..2] | Should -Be @(0xEF, 0xBB, 0xBF)
+        }
+        It "writes to a relative path in the current location" {
+            Push-Location -LiteralPath $TestDrive
+            Try {
+                Export-OZOScheduledTask -TaskName "Example" -OutFile ".\Relative.json"
+            } Finally {
+                Pop-Location
+            }
+            Test-Path -LiteralPath (Join-Path -Path $TestDrive -ChildPath "Relative.json") | Should -BeTrue
+        }
+        It "round-trips a single schedule through New-OZOScheduledTask" {
+            Export-OZOScheduledTask -TaskName "Example" -OutFile $script:OutFile
+            $script:OZOTestTasks.Clear()
+            New-OZOScheduledTask -JsonFile $script:OutFile
+            @($script:OZOTestTasks[0].Triggers | Where-Object { $_.CimClass.CimClassName -eq "MSFT_TaskWeeklyTrigger" }).Count | Should -Be 1
+        }
+    }
 }
