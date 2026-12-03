@@ -10,7 +10,7 @@ Describes the JSON task definition that `New-OZOScheduledTask` and `Set-OZOSched
 
 An OZOTaskScheduler task is defined as a JSON object. The object names the task and the script it runs, sets its triggers, and holds its Task Scheduler settings. Pass the definition to `New-OZOScheduledTask` or `Set-OZOScheduledTask` as a file (`-JsonFile`) or as a compressed JSON string (`-JsonString`).
 
-Before a task is registered, the definition is validated. If validation fails, the reason is logged through OZOLogger and no task is created or changed. See [Logging](../README.md#logging).
+Before a task is registered, the definition is validated. If validation fails, the reason is logged through OZOLogger and no task is created or changed; with `-Verbose`, the function also says that validation failed. See [Logging](../README.md#logging).
 
 ## Example definitions
 
@@ -93,7 +93,7 @@ The following definition creates a task that runs when a user logs on. It's also
             "StopOnIdleEnd":false,
             "RestartOnIdle":false
         },
-        "MultipleInstances":"IgnoreNew",
+        "MultipleInstances":"Parallel",
         "Priority":"Normal",
         "RunOnlyIfNetworkAvailable":false,
         "WakeToRun":false
@@ -112,7 +112,7 @@ The following definition creates a task that runs when a user logs on. It's also
 | Key | Description |
 |-----|-------------|
 | `Name` | The name of the scheduled task. Required. |
-| `Script` | The full path of the script or program to run. Required; the file must exist when the task is created. `.ps1` scripts run with `powershell.exe`; all other files run with `cmd.exe`. |
+| `Script` | The full path of the script or program to run. Required; the file must exist when the task is created, and must be a file, not a folder. The path is literal, so wildcard characters such as `[` and `]` are ordinary characters. A relative path is replaced with the full path when the task is created. `.ps1` scripts run with `powershell.exe`; all other files run with `cmd.exe`. |
 | `Parameters` | Arguments added after the script path. |
 | `Directory` | The working directory of the task. If it's empty or omitted, the folder that contains `Script` is used. |
 | `Disabled` | Whether the task is disabled when it's created. Allowed values are `true` and `false`. |
@@ -124,13 +124,17 @@ The following definition creates a task that runs when a user logs on. It's also
 | `AtReboot` | Whether the task runs when the computer starts. Allowed values are `true` and `false`. |
 | `AtLogon` | Whether the task runs when a user logs on. Allowed values are `true` and `false`. See [Triggers](#triggers). |
 
+The keys whose allowed values are `true` and `false` also accept the strings `"true"` and `"false"`, in any case. Any other string is read as in earlier versions, with a warning: an empty string as `false`, and any other text, such as `"no"`, as `true`.
+
 ## Triggers
 
 At least one of `Scheduled`, `Once`, `AtReboot` and `AtLogon` must be `true`.
 
 - `Scheduled`, `Once` and `AtReboot` can be combined. Tasks with any of these triggers run as the SYSTEM account.
-- `AtLogon` is used only when `Scheduled`, `Once` and `AtReboot` are all `false`. When it's combined with `Scheduled` or `Once`, the logon trigger isn't created and a warning is logged.
-- A task with only an `AtLogon` trigger is registered without a user account. Which account it then runs as hasn't been verified yet, so check the task in Task Scheduler after creating it.
+- `AtLogon` is used only when `Scheduled`, `Once` and `AtReboot` are all `false`. When it's combined with any of them, the logon trigger isn't created, the other triggers are, and a warning is logged.
+- A task with only an `AtLogon` trigger runs as the user who logs on. It's registered with the built-in Users group as its principal (the well-known SID `S-1-5-32-545`, so it works in every Windows language) and the `Limited` run level, so when a member of Users logs on, the task runs in that user's session, as that user, without elevated privileges. By default every account that can log on, administrators included, is a member of Users. In Task Scheduler the task shows the Users group as the account and "Run only when user is logged on".
+- Task Scheduler counts a task's running instances per task, not per user. So that each user who logs on gets their own run, even while the task is still running for another user, the module sets [`MultipleInstances`](#settings) to `Parallel` for a task with only an `AtLogon` trigger, unless `Settings` sets it. If you set `MultipleInstances` to `IgnoreNew` for such a task, a user who logs on while another user's run is still going gets no run, and Task Scheduler logs event 322.
+- A task with only an `AtLogon` trigger that was created by an earlier version of the module runs as the account that created it, and only while that account is logged on. `Set-OZOScheduledTask` replaces it with a task registered for the Users group.
 
 Every task is created with Task Scheduler's "Run task as soon as possible after a scheduled start is missed" setting (`StartWhenAvailable`) turned on.
 
@@ -150,12 +154,14 @@ Every task is created with Task Scheduler's "Run task as soon as possible after 
 | `ExecutionTimeLimit` | The longest the task may run, as an ISO 8601 duration such as `PT72H`. `PT0S` means no limit. | `PT0S` | `PT72H` |
 | `Hidden` | Whether the task is hidden in the Task Scheduler window. | `false` | `false` |
 | `IdleSettings` | Idle settings. See [IdleSettings](#idlesettings). | See below | See below |
-| `MultipleInstances` | What happens when the task is started while it's already running: `IgnoreNew`, `Parallel` or `Queue`. Any other value is ignored with a warning. | `IgnoreNew` | `IgnoreNew` |
+| `MultipleInstances` | What happens when the task is started while it's already running: `IgnoreNew`, `Parallel` or `Queue`. Any other value is ignored with a warning, and the default applies. For a task with only an `AtLogon` trigger, the default is `Parallel`; see [Triggers](#triggers). | `IgnoreNew`, or `Parallel` for an `AtLogon`-only task | `IgnoreNew`, or `Parallel` for an `AtLogon`-only task |
 | `Priority` | The process priority, from `0` (highest) to `10` (lowest), or `Normal`, which means `7`. Any other value is replaced with `7` and a warning is logged. | `7` | `7` |
 | `RunOnlyIfNetworkAvailable` | Whether the task runs only when a network connection is available. | `false` | `false` |
 | `WakeToRun` | Whether the computer wakes from sleep to run the task. | `false` | `false` |
 
-The "If the key is omitted" values are the defaults of `New-ScheduledTaskSettingsSet`, which the module uses to build the settings.
+The "If the key is omitted" values are the defaults of `New-ScheduledTaskSettingsSet`, which the module uses to build the settings, except `MultipleInstances` for a task with only an `AtLogon` trigger.
+
+`PT0S` has a different meaning in Task Scheduler itself: there, a `DeleteExpiredTaskAfter` of `PT0S` means "delete the task as soon as it expires", and an empty setting means "never delete it". The module treats `PT0S` as "never" and leaves the setting empty, so a definition can't ask for a task to be deleted the moment it expires; use a short duration such as `PT1M` instead. When the module reads a task back, an empty `DeleteExpiredTaskAfter` is returned as an empty string. For details, see [TaskSettings.DeleteExpiredTaskAfter](https://learn.microsoft.com/windows/win32/taskschd/tasksettings-deleteexpiredtaskafter).
 
 ## IdleSettings
 
@@ -183,7 +189,7 @@ The "If the key is omitted" values are the defaults of `New-ScheduledTaskSetting
 | Key | Description |
 |-----|-------------|
 | `WeekDay` | The day of the week: `Sunday`, `Monday`, `Tuesday`, `Wednesday`, `Thursday`, `Friday` or `Saturday`. |
-| `StartTime` | The time of day the task starts, as a value PowerShell can convert to a `DateTime`, such as `8:00 AM` or `20:00`. |
+| `StartTime` | The time of day the task starts, as a value PowerShell can convert to a `DateTime`, such as `8:00 AM` or `20:00`. PowerShell converts it in the invariant culture, so use English AM and PM or the 24-hour clock. |
 | `RandomDelay` | The maximum number of seconds by which the start time is randomly delayed, from `0` to `3600`. |
 
 Invalid entries are skipped, as long as at least one entry is valid. If `Scheduled` is `true` and no entry is valid, validation fails.
@@ -201,8 +207,10 @@ Invalid entries are skipped, as long as at least one entry is valid. If `Schedul
 
 | Key | Description |
 |-----|-------------|
-| `DateTime` | The date and time the task runs, as an ISO 8601 value. It must not be in the past. |
+| `DateTime` | The date and time the task runs, as an ISO 8601 value. It must not be in the past, unless the definition also has a weekly or startup trigger; see below. |
 | `RandomDelay` | The maximum number of seconds by which the start time is randomly delayed, from `0` to `3600`. |
+
+When `Once` is `true` and `OnceDateTime` is in the past, but the definition also has a weekly (`Scheduled`) or startup (`AtReboot`) trigger, the one-time trigger is skipped with a warning and the other triggers are registered. A definition exported after its one-time trigger has passed can therefore still be used. When `Once` is the only such trigger, a past date fails validation.
 
 ## Generating a compressed JSON string
 
@@ -217,12 +225,6 @@ Convert-OZOJsonFileToString -Path "C:\Temp\OZOTaskScheduler-ScheduledTask-Exampl
 ```
 
 Enclose the result in single quotation marks (`'`) when you pass it as the value of `-JsonString`.
-
-## Known issues
-
-The following are bugs, not intended behaviour. Do not rely on them; they may change in a future version.
-
-- When `AtLogon` and `AtReboot` are both `true`, neither a logon trigger nor a startup trigger is created. If those are the only two triggers, no task is created and the error "No triggers were defined." is logged.
 
 ## See also
 

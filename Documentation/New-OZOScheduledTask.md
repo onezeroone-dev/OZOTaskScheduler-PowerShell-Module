@@ -233,17 +233,11 @@ When you use the `PassThru` parameter, this function returns an [OZOTask](OZOTas
 ## Notes
 
 - This function requires Administrator privileges. The module itself can be imported only in an elevated session.
-- Errors and warnings are written through OZOLogger, not to the PowerShell error stream, so `-ErrorAction` and `try`/`catch` don't see them. See [Logging](../README.md#logging).
+- Errors and warnings are written through OZOLogger. In a user-interactive session, such as a console window, OZOLogger also writes them as PowerShell errors and warnings, but `-ErrorAction`, `-ErrorVariable` and `try`/`catch` on this function don't act on them. To see why the function made no change or failed, use the `Verbose` common parameter: the function writes a verbose message that says what it did, or why it made no change or failed. See [Logging](../README.md#logging).
+- The task name in the definition is matched literally. If a task with that name already exists in any Task Scheduler folder, the function makes no change. New tasks are created in the root folder.
 - The task runs `.ps1` scripts as `powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy RemoteSigned -File "<Script>" <Parameters>`, and all other files as `cmd.exe /Q /C "<Script>" <Parameters>`.
 - Tasks with `Scheduled`, `Once` or `AtReboot` triggers always run as the SYSTEM account; there is currently no JSON option to choose a different account. To run a task as a different user, create it with this module first, then change its principal in Task Scheduler or with `Set-ScheduledTask`.
-
-### Known issues
-
-The following are bugs, not intended behaviour. Do not rely on them; they may change in a future version.
-
-- If a task with the same name already exists, the function makes no change and logs nothing.
-- When a definition sets both `AtLogon` and `AtReboot`, neither a logon trigger nor a startup trigger is created. If those are the only two triggers, no task is created and the error "No triggers were defined." is logged.
-- If both `Script` and `Directory` are empty, validation may stop with a terminating error instead of logging that `Script` is missing. This hasn't been confirmed by a test yet.
+- A task with only an `AtLogon` trigger is registered for the built-in Users group, so it runs as whichever user logs on, without elevated privileges. Unless `Settings` sets `MultipleInstances`, such a task uses `Parallel`, so each user who logs on gets a run, even while another user's run is still going. See [Triggers](about_OZOTaskDefinition.md#triggers).
 
 ## Related Links
 

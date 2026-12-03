@@ -18,7 +18,7 @@
             "StopOnIdleEnd":false,
             "RestartOnIdle":false
         },
-        "MultipleInstances":"IgnoreNew",
+        "MultipleInstances":"Parallel",
         "Priority":"Normal",
         "RunOnlyIfNetworkAvailable":false,
         "WakeToRun":false

@@ -12,3 +12,16 @@
   Linked from each function page's CommonParameters section.
 - **OZO AD lab notes**: `~/Git/Orchestrator/claude/labs/ozo-ad-lab.md`.
   How to reach and use the lab VMs where the integration test runs.
+- **TaskSettings.DeleteExpiredTaskAfter (Microsoft Learn)**:
+  https://learn.microsoft.com/windows/win32/taskschd/tasksettings-deleteexpiredtaskafter
+  (accessed 2026-12-03). "If no value is specified ... the Task Scheduler
+  service will not delete the task": showed the integration test, not the
+  code, was wrong about PT0S.
+- **OZOLogger 1.1.0 source**:
+  `C:\Program Files\WindowsPowerShell\Modules\OZOLogger\1.1.0\OZOLogger.psm1`
+  (read 2026-12-03). Showed that it calls `Write-Error` and `Write-Warning`
+  only when `[Environment]::UserInteractive` is true.
+- **OZO AD Lab write-up, Part I: Architecture**:
+  https://onezeroone.dev/active-directory-lab-part-i-architecture/
+  (accessed 2026-12-03). The human's own page and the only source of lab
+  account credentials; the human keeps it current when the lab changes.

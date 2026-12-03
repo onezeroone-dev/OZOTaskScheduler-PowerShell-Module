@@ -28,7 +28,7 @@ This example lists the weekday, start time and random delay of each weekly trigg
 - The constructor takes an object with `WeekDay`, `StartTime` and `RandomDelay` properties, such as one entry of the `Schedules` list in a [task definition](about_OZOTaskDefinition.md#schedules), and sets `Valid` by calling `Validates()`.
 - A schedule is valid when `WeekDay` is a day name from Sunday to Saturday, `StartTime` can be converted to a `DateTime`, and `RandomDelay` is from 0 to `RandomDelayMax` (3600) seconds.
 - When a task is registered, invalid schedules are skipped, as long as at least one schedule is valid.
-- When a task is read from Task Scheduler, a weekly trigger that covers several days becomes one `OZOSchedule` per day, and `StartTime` is formatted as `h:mm tt`, for example `8:00 AM`.
+- When a task is read from Task Scheduler, a weekly trigger that covers several days becomes one `OZOSchedule` per day, and `StartTime` is formatted as `h:mm tt` in the invariant culture, for example `8:00 PM`, whatever the computer's culture. The value can therefore be used in a definition on any computer.
 
 ## Constructors
 

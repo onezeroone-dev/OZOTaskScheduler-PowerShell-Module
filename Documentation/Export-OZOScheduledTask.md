@@ -19,7 +19,7 @@ Export-OZOScheduledTask
 
 ## Description
 
-The `Export-OZOScheduledTask` function writes the definition of a scheduled task to a JSON file, in the format that `New-OZOScheduledTask` and `Set-OZOScheduledTask` accept.
+The `Export-OZOScheduledTask` function writes the definition of a scheduled task to a JSON file, in the format that `New-OZOScheduledTask` and `Set-OZOScheduledTask` accept. If no task with that name exists, the function doesn't write a file.
 
 Use it to copy a task to another computer, or to keep a task that was created by hand in version control.
 
@@ -167,17 +167,12 @@ This function writes a file and returns no output.
 ## Notes
 
 - This function requires Administrator privileges. The module itself can be imported only in an elevated session.
-- Errors and warnings are written through OZOLogger, not to the PowerShell error stream, so `-ErrorAction` and `try`/`catch` don't see them. See [Logging](../README.md#logging).
+- Errors and warnings are written through OZOLogger. In a user-interactive session, such as a console window, OZOLogger also writes them as PowerShell errors and warnings, but `-ErrorAction`, `-ErrorVariable` and `try`/`catch` on this function don't act on them. To see why the function wrote no file, use the `Verbose` common parameter. An error writing the file itself, such as a folder that doesn't exist, is an ordinary PowerShell error, so `-ErrorAction Stop` and `try`/`catch` do act on it. When the write fails, the function also logs the error through OZOLogger, and its verbose message reports the failure instead of success. See [Logging](../README.md#logging).
+- The task name is matched literally; wildcard characters aren't supported. The task can be in any Task Scheduler folder. If tasks with that name exist in more than one folder, the function logs an error and doesn't write a file.
 - The file contains every key described in [about_OZOTaskDefinition](about_OZOTaskDefinition.md) except the account; a task created from the file runs as SYSTEM unless it has only an `AtLogon` trigger.
-- In Windows PowerShell 5.1, the file is written as UTF-16 with a byte order mark; `New-OZOScheduledTask` and `Set-OZOScheduledTask` read it without conversion.
-
-### Known issues
-
-The following are bugs, not intended behaviour. Do not rely on them; they may change in a future version.
-
-- If no task with the specified name exists, the function still writes a file, with null values, and reports no error.
-- `-WhatIf` describes the operation as "Remove scheduled task". It doesn't remove anything; the message is wrong.
-- After a task's `OnceDateTime` has passed, a file exported from it can't be used while `Once` is `true`, because a date in the past fails validation.
+- The file is written as UTF-8 with a byte order mark, in both PowerShell 7 and Windows PowerShell 5.1, so `New-OZOScheduledTask` and `Set-OZOScheduledTask` read it correctly in either edition.
+- Weekly start times are written in the `h:mm tt` format with English AM and PM, for example `8:00 PM`, whatever the computer's culture, so the file can be used on a computer with any culture.
+- A task whose one-time trigger has passed is exported with `Once` set to `true` and the past `OnceDateTime`. When the file is used again, the one-time trigger is skipped with a warning, as long as the task also has a weekly or startup trigger. See [OnceDateTime](about_OZOTaskDefinition.md#oncedatetime).
 
 ## Related Links
 

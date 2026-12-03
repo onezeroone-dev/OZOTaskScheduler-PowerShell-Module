@@ -5,9 +5,9 @@ OZOTaskScheduler is a PowerShell module for managing Windows Task Scheduler task
 ## Prerequisites
 
 - Windows, with the built-in ScheduledTasks module.
-- Windows PowerShell 5.1.
+- Windows PowerShell 5.1 or PowerShell 7. The unit tests are run in Windows PowerShell 5.1 and PowerShell 7.6, and the integration test in Windows PowerShell 5.1 and PowerShell 7.7. Whichever edition creates a task, the task runs `.ps1` scripts with Windows PowerShell (`powershell.exe`).
 - An elevated (Administrator) session. The module declares `#Requires -RunAsAdministrator`, so `Import-Module` fails in a session that isn't elevated.
-- The [OZO](https://github.com/onezeroone-dev/OZO-PowerShell-Module) and [OZOLogger](https://github.com/onezeroone-dev/OZOLogger-PowerShell-Module) modules. `Install-Module` installs them automatically.
+- The [OZOLogger](https://github.com/onezeroone-dev/OZOLogger-PowerShell-Module) module. `Install-Module` installs it automatically.
 
 ## Installation
 
@@ -55,13 +55,40 @@ The example definition creates the task disabled. To turn it on, run `Enable-OZO
 
 ## Logging
 
-The functions write errors and warnings through [OZOLogger](https://github.com/onezeroone-dev/OZOLogger-PowerShell-Module), not to the PowerShell error stream. When the One Zero One event provider is available, messages go there; otherwise they're written to the *Microsoft-Windows-PowerShell* provider as *Information* events with event ID 4100.
+The functions write errors and warnings through [OZOLogger](https://github.com/onezeroone-dev/OZOLogger-PowerShell-Module). When the One Zero One event provider is available, messages go there; otherwise they're written to the *Microsoft-Windows-PowerShell* provider as *Information* events with event ID 4100.
+
+In a user-interactive session (when `[Environment]::UserInteractive` is true, as in a console window), OZOLogger also writes each error with `Write-Error` and each warning with `Write-Warning`. They come from OZOLogger rather than from the OZOTaskScheduler function, so `-ErrorAction`, `-ErrorVariable` and `try`/`catch` on the function don't act on them; redirection such as `2>$null` does hide them. If `$ErrorActionPreference` is set to `Stop` in the global scope, an OZOLogger error stops the function at that point.
+
+To see why a function made no change or failed, use the `Verbose` common parameter. Every function writes a verbose message when it makes no change (for example, because the task doesn't exist, already exists, exists in more than one folder or failed validation) and when Task Scheduler reports a failure. The functions that change a task also write one when they succeed:
+
+```powershell
+New-OZOScheduledTask -JsonFile "C:\Temp\OZOTaskScheduler-ScheduledTask-Example.json" -Verbose
+```
 
 ## Running the tests
 
-The repository has one integration test, `ozotaskscheduler-test.ps1`. There's no unit test suite yet.
+The repository has two sets of tests: a unit test suite that runs anywhere, and an integration test that runs only on a test computer.
 
-The test creates, changes and removes **real scheduled tasks** on the computer it runs on, so run it on a test computer or virtual machine. From the repository root, in an elevated session with the OZO and OZOLogger modules installed, run:
+### Unit tests
+
+The unit tests are in the `Tests` folder and use [Pester](https://pester.dev) 5.5 or later. They replace Task Scheduler and OZOLogger with test doubles, so they don't need an elevated session, don't need the OZOLogger module, and don't change anything on the computer. From the repository root, run them in both PowerShell 7 and Windows PowerShell 5.1:
+
+```powershell
+pwsh -NoProfile -File .\Tests\Invoke-UnitTests.ps1
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Tests\Invoke-UnitTests.ps1
+```
+
+The script imports Pester explicitly, because Windows PowerShell 5.1 ships with Pester 3.4, and exits with the number of failed tests. Add `-Output Detailed` to list every test. To install Pester, run `Install-Module -Name Pester -Scope CurrentUser -SkipPublisherCheck`.
+
+To check the code with [PSScriptAnalyzer](https://learn.microsoft.com/powershell/utility-modules/psscriptanalyzer/overview), run:
+
+```powershell
+Invoke-ScriptAnalyzer -Path . -Recurse -Settings .\PSScriptAnalyzerSettings.psd1
+```
+
+### Integration test
+
+The integration test, `ozotaskscheduler-test.ps1`, creates, changes and removes **real scheduled tasks** on the computer it runs on, so run it on a test computer or virtual machine. From the repository root, in an elevated session with the OZOLogger module installed, run:
 
 ```powershell
 .\ozotaskscheduler-test.ps1
@@ -74,7 +101,7 @@ The test:
 - creates tasks whose names start with `OZOTaskScheduler Integration`, and removes them when it finishes or fails
 - prints `OZOTaskScheduler integration tests passed.` on success, or stops with the message of the first check that failed
 
-The test calls `Remove-OZOScheduledTask`, which asks for confirmation by default, so run it interactively.
+The test calls `Remove-OZOScheduledTask` with `-Confirm:$false`, so it runs without prompting.
 
 ## Changelog
 

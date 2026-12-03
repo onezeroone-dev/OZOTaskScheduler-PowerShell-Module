@@ -30,9 +30,9 @@ Set-OZOScheduledTask
 
 ## Description
 
-The `Set-OZOScheduledTask` function removes an existing scheduled task and registers it again from a JSON definition, supplied as a file or as a compressed JSON string. It runs `.ps1` scripts with `powershell.exe` and all other files with `cmd.exe`. If no task with that name exists, the function makes no change; use `New-OZOScheduledTask` to create it.
+The `Set-OZOScheduledTask` function replaces an existing scheduled task with a JSON definition, supplied as a file or as a compressed JSON string. The task is replaced in place, in its own Task Scheduler folder, so if the new definition can't be registered, the existing task is left unchanged. It runs `.ps1` scripts with `powershell.exe` and all other files with `cmd.exe`. If no task with that name exists, the function makes no change; use `New-OZOScheduledTask` to create it.
 
-The task is matched by the `Name` key in the definition. The definition must pass validation before the existing task is removed. For every key in the definition, see [about_OZOTaskDefinition](about_OZOTaskDefinition.md).
+The task is matched by the `Name` key in the definition. The definition must pass validation before the existing task is replaced. For every key in the definition, see [about_OZOTaskDefinition](about_OZOTaskDefinition.md).
 
 ## Examples
 
@@ -221,17 +221,12 @@ When you use the `PassThru` parameter, this function returns an [OZOTask](OZOTas
 ## Notes
 
 - This function requires Administrator privileges. The module itself can be imported only in an elevated session.
-- Errors and warnings are written through OZOLogger, not to the PowerShell error stream, so `-ErrorAction` and `try`/`catch` don't see them. See [Logging](../README.md#logging).
+- Errors and warnings are written through OZOLogger. In a user-interactive session, such as a console window, OZOLogger also writes them as PowerShell errors and warnings, but `-ErrorAction`, `-ErrorVariable` and `try`/`catch` on this function don't act on them. To see why the function made no change or failed, use the `Verbose` common parameter: the function writes a verbose message that says what it did, or why it made no change or failed. See [Logging](../README.md#logging).
+- The task name in the definition is matched literally, and the task can be in any Task Scheduler folder. If tasks with that name exist in more than one folder, the function logs an error and makes no change.
 - The task runs `.ps1` scripts as `powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy RemoteSigned -File "<Script>" <Parameters>`, and all other files as `cmd.exe /Q /C "<Script>" <Parameters>`.
 - Tasks with `Scheduled`, `Once` or `AtReboot` triggers always run as the SYSTEM account; there is currently no JSON option to choose a different account. To run a task as a different user, create it with this module first, then change its principal in Task Scheduler or with `Set-ScheduledTask`.
-
-### Known issues
-
-The following are bugs, not intended behaviour. Do not rely on them; they may change in a future version.
-
-- The existing task is removed before the new definition is registered. If registration then fails, the original task is gone.
-- If no task with the specified name exists, the function makes no change and logs nothing.
-- When a definition sets both `AtLogon` and `AtReboot`, neither a logon trigger nor a startup trigger is created. If those are the only two triggers, no task is created and the error "No triggers were defined." is logged.
+- A task with only an `AtLogon` trigger is registered for the built-in Users group, so it runs as whichever user logs on, without elevated privileges. Unless `Settings` sets `MultipleInstances`, such a task uses `Parallel`, so each user who logs on gets a run, even while another user's run is still going. An `AtLogon` task created by an earlier version of the module runs as the account that created it until this function replaces it. See [Triggers](about_OZOTaskDefinition.md#triggers).
+- A definition whose `OnceDateTime` has passed, such as one exported after the one-time trigger ran, can still be used when it also has a weekly or startup trigger: the one-time trigger is skipped with a warning. See [OnceDateTime](about_OZOTaskDefinition.md#oncedatetime).
 
 ## Related Links
 

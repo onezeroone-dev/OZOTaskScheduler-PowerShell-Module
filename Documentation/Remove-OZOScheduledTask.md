@@ -18,7 +18,7 @@ Remove-OZOScheduledTask
 
 ## Description
 
-The `Remove-OZOScheduledTask` function disables a scheduled task and then unregisters it. It asks for confirmation by default. If no task with that name exists, the function makes no change.
+The `Remove-OZOScheduledTask` function disables a scheduled task and then unregisters it. It asks for confirmation by default. If no task with that name exists, the function makes no change and doesn't ask for confirmation.
 
 ## Examples
 
@@ -148,7 +148,8 @@ This function returns no output.
 ## Notes
 
 - This function requires Administrator privileges. The module itself can be imported only in an elevated session.
-- Errors and warnings are written through OZOLogger, not to the PowerShell error stream, so `-ErrorAction` and `try`/`catch` don't see them. See [Logging](../README.md#logging).
+- Errors and warnings are written through OZOLogger. In a user-interactive session, such as a console window, OZOLogger also writes them as PowerShell errors and warnings, but `-ErrorAction`, `-ErrorVariable` and `try`/`catch` on this function don't act on them. To see why the function made no change or failed, use the `Verbose` common parameter: the function writes a verbose message that says what it did, or why it made no change or failed. See [Logging](../README.md#logging).
+- The task name is matched literally; wildcard characters aren't supported. The task can be in any Task Scheduler folder. If tasks with that name exist in more than one folder, the function logs an error and makes no change.
 - The function has a `ConfirmImpact` of `High`, so it prompts unless `-Confirm:$false` is used or `$ConfirmPreference` is set to `None`.
 
 ## Related Links

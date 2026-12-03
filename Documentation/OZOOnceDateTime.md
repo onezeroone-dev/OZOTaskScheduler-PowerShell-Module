@@ -28,6 +28,7 @@ This example shows the date and time of the task's one-time trigger, its random 
 - The constructor takes an object with `DateTime` and `RandomDelay` properties, such as the `OnceDateTime` value in a [task definition](about_OZOTaskDefinition.md#oncedatetime), and sets `Valid` by calling `Validates()`.
 - The one-time trigger is valid when `DateTime` can be converted to a `DateTime`, is not in the past, and `RandomDelay` is from 0 to `RandomDelayMax` (3600) seconds. Use an ISO 8601 value such as `2099-12-31T09:00:00`.
 - `Valid` is set once, when the object is created. When a task is read from Task Scheduler after its one-time trigger has passed, `Valid` is False.
+- When `Once` is `true` and `OnceDateTime` is in the past, but the definition also has a weekly (`Scheduled`) or startup (`AtReboot`) trigger, the one-time trigger is skipped with a warning and the other triggers are registered. A definition exported after its one-time trigger has passed can therefore still be used. When `Once` is the only such trigger, a past date fails validation.
 
 ## Constructors
 
@@ -48,13 +49,8 @@ This example shows the date and time of the task's one-time trigger, its random 
 
 | Name | Description |
 |------|-------------|
+| `IsExpired()` | (Hidden) Returns True if `DateTime` is a valid date in the past and `RandomDelay` is in range, so that the past date is the only reason the trigger isn't valid. |
 | `Validates()` | Returns True if `DateTime` and `RandomDelay` are valid and `DateTime` is not in the past. |
-
-## Known issues
-
-The following are bugs, not intended behaviour. Do not rely on them; they may change in a future version.
-
-- After a task's one-time trigger has passed, a definition exported from that task can't be used with `Set-OZOScheduledTask` while `Once` is true, because a date in the past fails validation.
 
 ## Related Links
 

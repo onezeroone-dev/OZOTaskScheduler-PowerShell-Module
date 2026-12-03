@@ -1,5 +1,28 @@
 # Log
 
+## 2026-12-03 (night): Follow-ups and release 1.1.0
+
+- Pshelly fixed D1 (Export reported success after a failed write) and bug 9
+  (AtLogon-only tasks now run as the user who logs on), both test-first.
+- The two-user lab test found bug 9b (the second user's run was skipped
+  under IgnoreNew); fixed with a Parallel default and re-verified.
+- The integration test passed on PowerShell 7.7.0 and 5.1 in the lab; the
+  module is now 1.1.0 with PowerShell 7 support. Unit suite: 152 passed.
+- Commela reviewed the docs after each change. Lab credentials now come
+  only from the write-up's Architecture page.
+
+## 2026-12-03 (evening): Unit suite and code fixes on a branch
+
+- Pshelly reviewed the module (read-only), found C1 (wildcard task names,
+  Critical) and I1-I7; the human approved the plan and four decisions.
+- Pshelly implemented it on `pshelly/unit-tests-and-fixes`: Pester suite
+  (138 tests, both editions), all 11 known bugs plus C1 and I1-I7 fixed with
+  regression tests; integration test passed in the lab; bug 9 verified.
+- Commela reviewed and corrected the docs, help and comments on the branch
+  and found three open code issues (D1-D3).
+- A test-harness slip on 5.1 once let the real OZOLogger write ~54 event
+  4100 entries on the workstation; fixed with a one-import rule and canary.
+
 ## 2026-12-03 (later): Merged; testing guidance clarified
 
 - The human squash-merged the docs branch into `main` ("documentation; no

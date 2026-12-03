@@ -13,7 +13,7 @@ Function Assert-Condition {
 	}
 }
 
-Function Test-TaskExists {
+Function Test-TaskRegistered {
 	Param ([Parameter(Mandatory=$true)][String] $TaskName)
 	Return $null -ne (Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue)
 }
@@ -27,13 +27,15 @@ Function Test-TaskExists {
 [String] $InvalidSchedulesTaskName = "OZOTaskScheduler Integration InvalidSchedules"
 [String] $NoTriggersTaskName = "OZOTaskScheduler Integration NoTriggers"
 [String] $AtLogonWithScheduledTaskName = "OZOTaskScheduler Integration AtLogonWithScheduled"
-[String[]] $AllTestTaskNames = @($ScheduledTaskName,$AtLogonTaskName,$OnceOnlyTaskName,$InvalidSchedulesTaskName,$NoTriggersTaskName,$AtLogonWithScheduledTaskName)
+[String] $AtLogonWithAtRebootTaskName = "OZOTaskScheduler Integration AtLogonWithAtReboot"
+[String[]] $AllTestTaskNames = @($ScheduledTaskName,$AtLogonTaskName,$OnceOnlyTaskName,$InvalidSchedulesTaskName,$NoTriggersTaskName,$AtLogonWithScheduledTaskName,$AtLogonWithAtRebootTaskName)
 [String] $ScheduledConfigPath = (Join-Path -Path $TempDir -ChildPath "OZOTaskScheduler-Integration-Scheduled.json")
 [String] $AtLogonConfigPath = (Join-Path -Path $TempDir -ChildPath "OZOTaskScheduler-Integration-AtLogon.json")
 [String] $OnceOnlyConfigPath = (Join-Path -Path $TempDir -ChildPath "OZOTaskScheduler-Integration-OnceOnly.json")
 [String] $InvalidSchedulesConfigPath = (Join-Path -Path $TempDir -ChildPath "OZOTaskScheduler-Integration-InvalidSchedules.json")
 [String] $NoTriggersConfigPath = (Join-Path -Path $TempDir -ChildPath "OZOTaskScheduler-Integration-NoTriggers.json")
 [String] $AtLogonWithScheduledConfigPath = (Join-Path -Path $TempDir -ChildPath "OZOTaskScheduler-Integration-AtLogonWithScheduled.json")
+[String] $AtLogonWithAtRebootConfigPath = (Join-Path -Path $TempDir -ChildPath "OZOTaskScheduler-Integration-AtLogonWithAtReboot.json")
 [String] $ExportPath = (Join-Path -Path $TempDir -ChildPath "OZOTaskScheduler-Integration-Export.json")
 # Compute a OnceDateTime value relative to today so the tests do not go stale as the example fixture's date passes
 [String] $FutureDateTime = (Get-Date).AddDays(21).ToString("yyyy-MM-ddTHH:mm:ss")
@@ -95,19 +97,30 @@ Try {
 	$AtLogonWithScheduledConfig.AtReboot = $false
 	$AtLogonWithScheduledConfig | ConvertTo-Json -Depth 5 | Set-Content -Path $AtLogonWithScheduledConfigPath
 
+	# A configuration combining AtLogon with AtReboot only, to confirm the startup trigger is kept
+	$AtLogonWithAtRebootConfig = Get-Content -Path (Join-Path -Path $PSScriptRoot -ChildPath "Documentation\OZOTaskScheduler-ScheduledTask-Example.json") -Raw | ConvertFrom-Json
+	$AtLogonWithAtRebootConfig.Name = $AtLogonWithAtRebootTaskName
+	$AtLogonWithAtRebootConfig.Script = (Join-Path -Path $TempDir -ChildPath "OZOTaskScheduler-ScheduledTask-Example.ps1")
+	$AtLogonWithAtRebootConfig.AtLogon = $true
+	$AtLogonWithAtRebootConfig.AtReboot = $true
+	$AtLogonWithAtRebootConfig.Once = $false
+	$AtLogonWithAtRebootConfig.Scheduled = $false
+	$AtLogonWithAtRebootConfig.Schedules = @()
+	$AtLogonWithAtRebootConfig | ConvertTo-Json -Depth 5 | Set-Content -Path $AtLogonWithAtRebootConfigPath
+
 	# Import the module source under test rather than an installed version
 	Import-Module -Name $ModulePath -Force -ErrorAction Stop
 
 	# Remove tasks left by an interrupted prior test run
 	ForEach ($TaskName in $AllTestTaskNames) {
-		If (Test-TaskExists -TaskName $TaskName) {
-			Remove-OZOScheduledTask -TaskName $TaskName
+		If (Test-TaskRegistered -TaskName $TaskName) {
+			Remove-OZOScheduledTask -TaskName $TaskName -Confirm:$false
 		}
 	}
 
 	# Test New, Get, Enable, Disable, Export, Set, and Remove with a scheduled task
 	New-OZOScheduledTask -JsonFile $ScheduledConfigPath
-	Assert-Condition -Condition (Test-TaskExists -TaskName $ScheduledTaskName) -Message "New-OZOScheduledTask did not create the scheduled test task."
+	Assert-Condition -Condition (Test-TaskRegistered -TaskName $ScheduledTaskName) -Message "New-OZOScheduledTask did not create the scheduled test task."
 
 	# Verify the Settings configuration was applied to the registered task
 	$NativeTask = Get-ScheduledTask -TaskName $ScheduledTaskName
@@ -116,20 +129,21 @@ Try {
 	Assert-Condition -Condition ($NativeTask.Settings.DisallowStartIfOnBatteries -eq $false) -Message "New-OZOScheduledTask did not apply Settings.DisallowStartIfOnBatteries."
 	Assert-Condition -Condition ($NativeTask.Settings.StopIfGoingOnBatteries -eq $false) -Message "New-OZOScheduledTask did not apply Settings.DontStopIfGoingOnBatteries."
 	Assert-Condition -Condition ($NativeTask.Settings.ExecutionTimeLimit -eq "PT0S") -Message "New-OZOScheduledTask did not apply Settings.ExecutionTimeLimit."
-	Assert-Condition -Condition ($NativeTask.Settings.DeleteExpiredTaskAfter -eq "PT0S") -Message "New-OZOScheduledTask did not apply Settings.DeleteExpiredTaskAfter."
+	# DeleteExpiredTaskAfter "PT0S" means "never delete", so the module leaves the setting empty; Task Scheduler reads PT0S as "delete immediately"
+	Assert-Condition -Condition ([String]::IsNullOrEmpty($NativeTask.Settings.DeleteExpiredTaskAfter)) -Message "New-OZOScheduledTask set Settings.DeleteExpiredTaskAfter for PT0S; it should leave it empty so the task is never deleted."
 	Assert-Condition -Condition ($NativeTask.Settings.IdleSettings.StopOnIdleEnd -eq $false) -Message "New-OZOScheduledTask did not apply Settings.IdleSettings.StopOnIdleEnd."
 	Assert-Condition -Condition ($NativeTask.Settings.MultipleInstances -eq "IgnoreNew") -Message "New-OZOScheduledTask did not apply Settings.MultipleInstances."
 	Assert-Condition -Condition ($NativeTask.Settings.Priority -eq 7) -Message "New-OZOScheduledTask did not apply Settings.Priority."
 
 	# Verify the weekly Schedules were each created as a separate trigger
-	$WeeklyTriggers = $NativeTask.Triggers | Where-Object { $_.CimClass.CimClassName -eq "MSFT_TaskWeeklyTrigger" }
+	$WeeklyTriggers = @($NativeTask.Triggers | Where-Object { $_.CimClass.CimClassName -eq "MSFT_TaskWeeklyTrigger" })
 	Assert-Condition -Condition ($WeeklyTriggers.Count -eq 3) -Message "New-OZOScheduledTask did not create one weekly trigger per Schedules entry."
 	Assert-Condition -Condition ((($WeeklyTriggers.DaysOfWeek | Sort-Object) -join ",") -eq "2,8,32") -Message "New-OZOScheduledTask did not create triggers for the expected weekdays."
 
 	# Verify the Once trigger was also created alongside the weekly and boot triggers
 	$OnceTrigger = $NativeTask.Triggers | Where-Object { $_.CimClass.CimClassName -eq "MSFT_TaskTimeTrigger" }
 	Assert-Condition -Condition ($null -ne $OnceTrigger) -Message "New-OZOScheduledTask did not create the Once trigger alongside Scheduled and AtReboot."
-	Assert-Condition -Condition (($NativeTask.Triggers | Where-Object { $_.CimClass.CimClassName -eq "MSFT_TaskBootTrigger" }).Count -eq 1) -Message "New-OZOScheduledTask did not create the AtReboot trigger alongside Scheduled and Once."
+	Assert-Condition -Condition (@($NativeTask.Triggers | Where-Object { $_.CimClass.CimClassName -eq "MSFT_TaskBootTrigger" }).Count -eq 1) -Message "New-OZOScheduledTask did not create the AtReboot trigger alongside Scheduled and Once."
 
 	$ScheduledTask = Get-OZOScheduledTask -TaskName $ScheduledTaskName
 	Assert-Condition -Condition ($ScheduledTask.Name -eq $ScheduledTaskName) -Message "Get-OZOScheduledTask did not return the scheduled test task."
@@ -159,60 +173,68 @@ Try {
 	Assert-Condition -Condition ($ExportedConfig.Settings.ExecutionTimeLimit -eq "PT0S") -Message "Export-OZOScheduledTask did not include Settings.ExecutionTimeLimit."
 
 	Set-OZOScheduledTask -JsonFile $ScheduledConfigPath
-	Assert-Condition -Condition (Test-TaskExists -TaskName $ScheduledTaskName) -Message "Set-OZOScheduledTask did not recreate the scheduled test task."
+	Assert-Condition -Condition (Test-TaskRegistered -TaskName $ScheduledTaskName) -Message "Set-OZOScheduledTask did not recreate the scheduled test task."
 	$UpdatedTask = Set-OZOScheduledTask -JsonFile $ScheduledConfigPath -PassThru
 	Assert-Condition -Condition ($UpdatedTask.Name -eq $ScheduledTaskName) -Message "Set-OZOScheduledTask -PassThru did not return the updated task."
 
-	Remove-OZOScheduledTask -TaskName $ScheduledTaskName
-	Assert-Condition -Condition (-Not (Test-TaskExists -TaskName $ScheduledTaskName)) -Message "Remove-OZOScheduledTask did not remove the scheduled test task."
+	Remove-OZOScheduledTask -TaskName $ScheduledTaskName -Confirm:$false
+	Assert-Condition -Condition (-Not (Test-TaskRegistered -TaskName $ScheduledTaskName)) -Message "Remove-OZOScheduledTask did not remove the scheduled test task."
 
 	# Test New and Remove with a pure AtLogon task
 	New-OZOScheduledTask -JsonFile $AtLogonConfigPath
-	Assert-Condition -Condition (Test-TaskExists -TaskName $AtLogonTaskName) -Message "New-OZOScheduledTask did not create the AtLogon test task."
-	Remove-OZOScheduledTask -TaskName $AtLogonTaskName
-	Assert-Condition -Condition (-Not (Test-TaskExists -TaskName $AtLogonTaskName)) -Message "Remove-OZOScheduledTask did not remove the AtLogon test task."
+	Assert-Condition -Condition (Test-TaskRegistered -TaskName $AtLogonTaskName) -Message "New-OZOScheduledTask did not create the AtLogon test task."
+	Remove-OZOScheduledTask -TaskName $AtLogonTaskName -Confirm:$false
+	Assert-Condition -Condition (-Not (Test-TaskRegistered -TaskName $AtLogonTaskName)) -Message "Remove-OZOScheduledTask did not remove the AtLogon test task."
 
 	# Test that -WhatIf prevents New-OZOScheduledTask from creating a task
 	New-OZOScheduledTask -JsonFile $OnceOnlyConfigPath -WhatIf
-	Assert-Condition -Condition (-Not (Test-TaskExists -TaskName $OnceOnlyTaskName)) -Message "New-OZOScheduledTask -WhatIf created a task when it should not have."
+	Assert-Condition -Condition (-Not (Test-TaskRegistered -TaskName $OnceOnlyTaskName)) -Message "New-OZOScheduledTask -WhatIf created a task when it should not have."
 
 	# Test a Once-only configuration (no Scheduled or AtReboot triggers) and verify -PassThru
 	$OnceOnlyTask = New-OZOScheduledTask -JsonFile $OnceOnlyConfigPath -PassThru
-	Assert-Condition -Condition (Test-TaskExists -TaskName $OnceOnlyTaskName) -Message "New-OZOScheduledTask did not create the Once-only test task."
+	Assert-Condition -Condition (Test-TaskRegistered -TaskName $OnceOnlyTaskName) -Message "New-OZOScheduledTask did not create the Once-only test task."
 	Assert-Condition -Condition ($OnceOnlyTask.Name -eq $OnceOnlyTaskName) -Message "New-OZOScheduledTask -PassThru did not return the created task."
 	$OnceOnlyNativeTask = Get-ScheduledTask -TaskName $OnceOnlyTaskName
-	$OnceOnlyTriggers = $OnceOnlyNativeTask.Triggers | Where-Object { $_.CimClass.CimClassName -eq "MSFT_TaskTimeTrigger" }
+	$OnceOnlyTriggers = @($OnceOnlyNativeTask.Triggers | Where-Object { $_.CimClass.CimClassName -eq "MSFT_TaskTimeTrigger" })
 	Assert-Condition -Condition ($OnceOnlyTriggers.Count -eq 1) -Message "New-OZOScheduledTask did not create exactly one Once trigger."
 	Assert-Condition -Condition (([DateTime]$OnceOnlyTriggers[0].StartBoundary) -eq ([DateTime]$FutureDateTime)) -Message "New-OZOScheduledTask did not apply the expected OnceDateTime."
-	Assert-Condition -Condition (($OnceOnlyNativeTask.Triggers | Where-Object { $_.CimClass.CimClassName -eq "MSFT_TaskWeeklyTrigger" }).Count -eq 0) -Message "New-OZOScheduledTask created weekly triggers for a Once-only configuration."
-	Assert-Condition -Condition (($OnceOnlyNativeTask.Triggers | Where-Object { $_.CimClass.CimClassName -eq "MSFT_TaskBootTrigger" }).Count -eq 0) -Message "New-OZOScheduledTask created a boot trigger for a Once-only configuration."
+	Assert-Condition -Condition (@($OnceOnlyNativeTask.Triggers | Where-Object { $_.CimClass.CimClassName -eq "MSFT_TaskWeeklyTrigger" }).Count -eq 0) -Message "New-OZOScheduledTask created weekly triggers for a Once-only configuration."
+	Assert-Condition -Condition (@($OnceOnlyNativeTask.Triggers | Where-Object { $_.CimClass.CimClassName -eq "MSFT_TaskBootTrigger" }).Count -eq 0) -Message "New-OZOScheduledTask created a boot trigger for a Once-only configuration."
 
 	# Test that -WhatIf prevents Remove-OZOScheduledTask from removing a task
 	Remove-OZOScheduledTask -TaskName $OnceOnlyTaskName -WhatIf
-	Assert-Condition -Condition (Test-TaskExists -TaskName $OnceOnlyTaskName) -Message "Remove-OZOScheduledTask -WhatIf removed a task when it should not have."
-	Remove-OZOScheduledTask -TaskName $OnceOnlyTaskName
-	Assert-Condition -Condition (-Not (Test-TaskExists -TaskName $OnceOnlyTaskName)) -Message "Remove-OZOScheduledTask did not remove the Once-only test task."
+	Assert-Condition -Condition (Test-TaskRegistered -TaskName $OnceOnlyTaskName) -Message "Remove-OZOScheduledTask -WhatIf removed a task when it should not have."
+	Remove-OZOScheduledTask -TaskName $OnceOnlyTaskName -Confirm:$false
+	Assert-Condition -Condition (-Not (Test-TaskRegistered -TaskName $OnceOnlyTaskName)) -Message "Remove-OZOScheduledTask did not remove the Once-only test task."
 
 	# Test that invalid configurations are rejected rather than silently creating a task
 	New-OZOScheduledTask -JsonFile $InvalidSchedulesConfigPath
-	Assert-Condition -Condition (-Not (Test-TaskExists -TaskName $InvalidSchedulesTaskName)) -Message "New-OZOScheduledTask created a task from an invalid Scheduled configuration with no Schedules."
+	Assert-Condition -Condition (-Not (Test-TaskRegistered -TaskName $InvalidSchedulesTaskName)) -Message "New-OZOScheduledTask created a task from an invalid Scheduled configuration with no Schedules."
 
 	New-OZOScheduledTask -JsonFile $NoTriggersConfigPath
-	Assert-Condition -Condition (-Not (Test-TaskExists -TaskName $NoTriggersTaskName)) -Message "New-OZOScheduledTask created a task with no triggers enabled."
+	Assert-Condition -Condition (-Not (Test-TaskRegistered -TaskName $NoTriggersTaskName)) -Message "New-OZOScheduledTask created a task with no triggers enabled."
 
 	# Test that Scheduled takes precedence over AtLogon and no logon trigger is created
 	New-OZOScheduledTask -JsonFile $AtLogonWithScheduledConfigPath
-	Assert-Condition -Condition (Test-TaskExists -TaskName $AtLogonWithScheduledTaskName) -Message "New-OZOScheduledTask did not create the AtLogon+Scheduled test task."
+	Assert-Condition -Condition (Test-TaskRegistered -TaskName $AtLogonWithScheduledTaskName) -Message "New-OZOScheduledTask did not create the AtLogon+Scheduled test task."
 	$AtLogonWithScheduledNativeTask = Get-ScheduledTask -TaskName $AtLogonWithScheduledTaskName
-	Assert-Condition -Condition (($AtLogonWithScheduledNativeTask.Triggers | Where-Object { $_.CimClass.CimClassName -eq "MSFT_TaskLogonTrigger" }).Count -eq 0) -Message "AtLogon trigger was created even though Scheduled was also enabled."
-	Assert-Condition -Condition (($AtLogonWithScheduledNativeTask.Triggers | Where-Object { $_.CimClass.CimClassName -eq "MSFT_TaskWeeklyTrigger" }).Count -eq 3) -Message "Scheduled triggers were not created when combined with AtLogon."
-	Remove-OZOScheduledTask -TaskName $AtLogonWithScheduledTaskName
-	Assert-Condition -Condition (-Not (Test-TaskExists -TaskName $AtLogonWithScheduledTaskName)) -Message "Remove-OZOScheduledTask did not remove the AtLogon+Scheduled test task."
+	Assert-Condition -Condition (@($AtLogonWithScheduledNativeTask.Triggers | Where-Object { $_.CimClass.CimClassName -eq "MSFT_TaskLogonTrigger" }).Count -eq 0) -Message "AtLogon trigger was created even though Scheduled was also enabled."
+	Assert-Condition -Condition (@($AtLogonWithScheduledNativeTask.Triggers | Where-Object { $_.CimClass.CimClassName -eq "MSFT_TaskWeeklyTrigger" }).Count -eq 3) -Message "Scheduled triggers were not created when combined with AtLogon."
+	Remove-OZOScheduledTask -TaskName $AtLogonWithScheduledTaskName -Confirm:$false
+	Assert-Condition -Condition (-Not (Test-TaskRegistered -TaskName $AtLogonWithScheduledTaskName)) -Message "Remove-OZOScheduledTask did not remove the AtLogon+Scheduled test task."
 
-	Write-Host "OZOTaskScheduler integration tests passed."
+	# Test that AtLogon combined with AtReboot keeps the startup trigger
+	New-OZOScheduledTask -JsonFile $AtLogonWithAtRebootConfigPath
+	Assert-Condition -Condition (Test-TaskRegistered -TaskName $AtLogonWithAtRebootTaskName) -Message "New-OZOScheduledTask did not create the AtLogon+AtReboot test task."
+	$AtLogonWithAtRebootNativeTask = Get-ScheduledTask -TaskName $AtLogonWithAtRebootTaskName
+	Assert-Condition -Condition (@($AtLogonWithAtRebootNativeTask.Triggers | Where-Object { $_.CimClass.CimClassName -eq "MSFT_TaskBootTrigger" }).Count -eq 1) -Message "AtLogon+AtReboot did not create the startup trigger."
+	Remove-OZOScheduledTask -TaskName $AtLogonWithAtRebootTaskName -Confirm:$false
+	Assert-Condition -Condition (-Not (Test-TaskRegistered -TaskName $AtLogonWithAtRebootTaskName)) -Message "Remove-OZOScheduledTask did not remove the AtLogon+AtReboot test task."
+
+	Write-Output "OZOTaskScheduler integration tests passed."
 } Finally {
 	ForEach ($TaskName in $AllTestTaskNames) {
-		If (Test-TaskExists -TaskName $TaskName) {
+		If (Test-TaskRegistered -TaskName $TaskName) {
 			Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
 		}
 	}
