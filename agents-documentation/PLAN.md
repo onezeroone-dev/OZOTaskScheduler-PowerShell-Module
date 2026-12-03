@@ -10,11 +10,11 @@ user finds instantly familiar because it follows Microsoft Learn.
 
 Legend: `[x]` done | `[~]` in progress | `[ ]` pending | `[-]` dropped
 
-- [~] **M1: Documentation to Microsoft Learn standard**: README landing
+- [x] **M1: Documentation to Microsoft Learn standard**: README landing
   page, per-function and per-class pages, about_ topic, comment-based help
-  and comments all in house style. Work finished 2026-12-03 on branch
-  `docs/microsoft-learn-style`; parse, manifest, Get-Help (5.1 and 7.6) and
-  link checks passed. Waiting for the human's squash merge.
+  and comments all in house style. Done 2026-12-03; evidence: parse,
+  manifest, Get-Help (5.1 and 7.6) and link checks passed; squash-merged
+  into `main` as "documentation; no release".
 - [ ] **M2: Integration test passes**: fix the pre-existing
   `DeleteExpiredTaskAfter` failure (Pshelly).
 - [ ] **M3: Unit test suite**: Pester, mocked ScheduledTasks and OZOLogger,
