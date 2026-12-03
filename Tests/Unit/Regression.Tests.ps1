@@ -410,4 +410,31 @@ Describe "Regression tests" {
             @($script:OZOTestTasks[0].Triggers | Where-Object { $_.CimClass.CimClassName -eq "MSFT_TaskBootTrigger" }).Count | Should -Be 1
         }
     }
+
+    Describe "D1: Export reports a failed write as a failure" {
+        BeforeEach {
+            $script:OZOTestTasks.Add((New-OZOTestScheduledTask -TaskName "Example"))
+            $script:OutFile = Join-Path -Path $TestDrive -ChildPath "MissingFolder\Export.json"
+        }
+        It "writes the failure verbose message, not the success message" {
+            $Verbose = Export-OZOScheduledTask -TaskName "Example" -OutFile $script:OutFile -Verbose -ErrorAction SilentlyContinue 4>&1 | Where-Object { $_ -is [System.Management.Automation.VerboseRecord] }
+            ($Verbose.Message -join "`n") | Should -Not -Match "Exported the task"
+            ($Verbose.Message -join "`n") | Should -Match "Failed to export the task 'Example'"
+        }
+        It "logs an error through OZOLogger" {
+            Export-OZOScheduledTask -TaskName "Example" -OutFile $script:OutFile -ErrorAction SilentlyContinue
+            (Get-OZOTestLogMessage -Level Error) -join "`n" | Should -Match "Failed to write the Example task to"
+        }
+        It "still writes the write error to the error stream, once" {
+            Export-OZOScheduledTask -TaskName "Example" -OutFile $script:OutFile -ErrorAction SilentlyContinue -ErrorVariable WriteErrors
+            @($WriteErrors).Count | Should -Be 1
+            $WriteErrors[0].Exception.InnerException | Should -BeOfType [System.IO.DirectoryNotFoundException]
+        }
+        It "still lets -ErrorAction Stop and try/catch catch the write error" {
+            { Export-OZOScheduledTask -TaskName "Example" -OutFile $script:OutFile -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.MethodInvocationException])
+        }
+        It "writes nothing to the output stream" {
+            Export-OZOScheduledTask -TaskName "Example" -OutFile $script:OutFile -ErrorAction SilentlyContinue | Should -BeNullOrEmpty
+        }
+    }
 }

@@ -825,6 +825,18 @@ Class OZOTask {
             return $false
         }
     }
+    # METHODS: WriteJsonFile method
+    Hidden [System.Management.Automation.ErrorRecord] WriteJsonFile([String]$Path,[String]$Json) {
+        # Try to write the file as UTF-8 with a byte order mark, in both editions, so that Windows PowerShell 5.1 reads it back correctly
+        Try {
+            [System.IO.File]::WriteAllText($Path, $Json, [System.Text.UTF8Encoding]::new($true))
+            # Success; return null
+            return $null
+        } Catch {
+            # Failure; return the error record so the calling function can write it once, as an ordinary error
+            return $_
+        }
+    }
     # METHODS: UpdateTask method
     [Void] UpdateTask() {
         # Determine if no task with this name exists
@@ -1077,7 +1089,7 @@ Function Export-OZOScheduledTask {
         .LINK
         https://github.com/onezeroone-dev/OZOTaskScheduler-PowerShell-Module/blob/main/Documentation/Export-OZOScheduledTask.md
         .NOTES
-        This function requires Administrator privileges. The task name is matched literally; wildcard characters aren't supported. The task can be in any Task Scheduler folder. If tasks with that name exist in more than one folder, the function logs an error and doesn't write a file. Errors and warnings are written through OZOLogger; use -Verbose to see why the function wrote no file. An error writing the file itself is an ordinary PowerShell error.
+        This function requires Administrator privileges. The task name is matched literally; wildcard characters aren't supported. The task can be in any Task Scheduler folder. If tasks with that name exist in more than one folder, the function logs an error and doesn't write a file. Errors and warnings are written through OZOLogger; use -Verbose to see why the function wrote no file. An error writing the file itself is an ordinary PowerShell error; the function also logs it through OZOLogger, and its verbose message reports the failure.
     #>
     # Parameters
     [CmdletBinding(SupportsShouldProcess=$true)] Param (
@@ -1113,10 +1125,25 @@ Function Export-OZOScheduledTask {
         }
         # Convert the definition to JSON; the depth covers Settings.IdleSettings
         [String] $Json = ($Task | ConvertTo-Json -Depth 5)
-        # Write the file as UTF-8 with a byte order mark, in both editions, so that Windows PowerShell 5.1 reads it back correctly
-        [System.IO.File]::WriteAllText($PSCmdlet.GetUnresolvedProviderPathFromPSPath($OutFile), $Json, [System.Text.UTF8Encoding]::new($true))
-        # Report the result
-        Write-Verbose -Message ("Exported the task '" + $TaskName + "' to '" + $OutFile + "'.")
+        # Write the file; WriteJsonFile returns null on success, or the error record of a failed write
+        [System.Management.Automation.ErrorRecord] $WriteError = $ozoGetScheduledTask.WriteJsonFile($PSCmdlet.GetUnresolvedProviderPathFromPSPath($OutFile), $Json)
+        # Determine if the file was written
+        If ($null -eq $WriteError) {
+            # Success; report the result
+            Write-Verbose -Message ("Exported the task '" + $TaskName + "' to '" + $OutFile + "'.")
+        } Else {
+            # Failure; report it
+            Write-Verbose -Message ("Failed to export the task '" + $TaskName + "' to '" + $OutFile + "'. The error follows.")
+            # Try to log the failure through OZOLogger, like the module's other failures
+            Try {
+                $ozoGetScheduledTask.ozoLogger.Write(("Failed to write the " + $TaskName + " task to " + $OutFile + " with error " + $WriteError.Exception.Message + "."),"Error")
+            } Catch {
+                # OZOLogger's own error was terminating, which happens when $ErrorActionPreference is Stop; continue, so the write error below is the one the caller sees
+                Write-Verbose -Message ("OZOLogger reported the failure as a terminating error: " + $_.Exception.Message)
+            }
+            # Write the original error as an ordinary error, so -ErrorAction, -ErrorVariable and try/catch with -ErrorAction Stop work as before
+            $PSCmdlet.WriteError($WriteError)
+        }
     }
 }
 # Get-OZOScheduledTask function

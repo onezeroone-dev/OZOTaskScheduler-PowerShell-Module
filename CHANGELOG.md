@@ -13,6 +13,7 @@
 |Unreleased|-|Fixed: a definition whose `OnceDateTime` has passed is now accepted when it also has a weekly or startup trigger; the one-time trigger is skipped with a warning. Before, the whole definition failed validation, so a task exported after its one-time trigger ran couldn't be set again.|
 |Unreleased|-|Fixed: in Windows PowerShell 5.1, a task with exactly one weekly schedule was exported as `{"value":[...],"Count":1}`, which couldn't be imported again.|
 |Unreleased|-|Fixed: `Get-OZOScheduledTask` now reads Task Scheduler once instead of three times, and `New-` and `Set-OZOScheduledTask` validate a definition once, so validation warnings are no longer logged twice.|
+|Unreleased|-|Fixed: `Export-OZOScheduledTask` no longer reports success when the file can't be written, for example because the folder doesn't exist. The verbose message now reports the failure and the error is also logged through OZOLogger. The write error is still an ordinary PowerShell error, now written once and controlled by `-ErrorAction`.|
 |Unreleased|-|Added: every function writes a verbose message when it makes no change or Task Scheduler reports a failure; use `-Verbose` to see them. Output and error behaviour are otherwise unchanged.|
 |Unreleased|-|Changed: `Export-OZOScheduledTask` now writes UTF-8 with a byte order mark in both editions; Windows PowerShell 5.1 used to write UTF-16.|
 |Unreleased|-|Changed: the module no longer lists the unused `OZO` module in `RequiredModules`; it still requires `OZOLogger`.|

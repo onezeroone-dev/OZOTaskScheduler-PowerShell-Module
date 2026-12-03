@@ -91,6 +91,7 @@ This example gets the task and lists one row for each weekday it's scheduled on.
 | `UnregisterTask()` | (Hidden) Disables and unregisters the task if its name exists in exactly one folder. Returns True if the task was unregistered. |
 | `UpdateTask()` | Replaces the registered task in place, in its own folder, with `Register-ScheduledTask -Force`, if its name exists in exactly one folder and `Validates()` returns True. The task isn't removed first, so a failed registration leaves it unchanged. If no task with this name exists, calls `AddTask()`. |
 | `Validates()` | Returns True if the definition can be registered. Also fills defaults; see Remarks. |
+| `WriteJsonFile(String, String)` | (Hidden) Writes JSON text to a file path as UTF-8 with a byte order mark. Returns null on success, or the error record of a failed write, which `Export-OZOScheduledTask` then writes once as an ordinary error. |
 
 ## Related Links
 
