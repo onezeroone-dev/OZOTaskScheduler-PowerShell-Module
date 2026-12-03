@@ -55,9 +55,11 @@ The example definition creates the task disabled. To turn it on, run `Enable-OZO
 
 ## Logging
 
-The functions write errors and warnings through [OZOLogger](https://github.com/onezeroone-dev/OZOLogger-PowerShell-Module). When the One Zero One event provider is available, messages go there; otherwise they're written to the *Microsoft-Windows-PowerShell* provider as *Information* events with event ID 4100. In an interactive session, OZOLogger also shows them as errors and warnings, but they come from OZOLogger, so `-ErrorAction` and `try`/`catch` on the OZOTaskScheduler functions don't act on them.
+The functions write errors and warnings through [OZOLogger](https://github.com/onezeroone-dev/OZOLogger-PowerShell-Module). When the One Zero One event provider is available, messages go there; otherwise they're written to the *Microsoft-Windows-PowerShell* provider as *Information* events with event ID 4100.
 
-To see why a function made no change or failed, use the `Verbose` common parameter. Every function writes a verbose message when it makes no change (for example, because the task doesn't exist, already exists or failed validation) and when Task Scheduler reports a failure:
+In a user-interactive session (when `[Environment]::UserInteractive` is true, as in a console window), OZOLogger also writes each error with `Write-Error` and each warning with `Write-Warning`. They come from OZOLogger rather than from the OZOTaskScheduler function, so `-ErrorAction`, `-ErrorVariable` and `try`/`catch` on the function don't act on them; redirection such as `2>$null` does hide them. If `$ErrorActionPreference` is set to `Stop` in the global scope, an OZOLogger error stops the function at that point.
+
+To see why a function made no change or failed, use the `Verbose` common parameter. Every function writes a verbose message when it makes no change (for example, because the task doesn't exist, already exists, exists in more than one folder or failed validation) and when Task Scheduler reports a failure. The functions that change a task also write one when they succeed:
 
 ```powershell
 New-OZOScheduledTask -JsonFile "C:\Temp\OZOTaskScheduler-ScheduledTask-Example.json" -Verbose

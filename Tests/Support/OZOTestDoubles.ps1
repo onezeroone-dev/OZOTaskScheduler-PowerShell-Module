@@ -43,17 +43,17 @@ Function New-OZOTestScheduledTask {
         .DESCRIPTION
         The Action, Trigger and Settings values are real CimInstance objects from the New-ScheduledTask* commands, so the module reads them exactly as it reads a registered task.
         .PARAMETER TaskName
-        The name of the fake task.
+        Specifies the name of the fake task.
         .PARAMETER TaskPath
-        The Task Scheduler folder of the fake task.
+        Specifies the Task Scheduler folder of the fake task. The default is the root folder (\).
         .PARAMETER Action
-        The task actions.
+        Specifies the task actions.
         .PARAMETER Trigger
-        The task triggers.
+        Specifies the task triggers.
         .PARAMETER Settings
-        The task settings.
+        Specifies the task settings.
         .PARAMETER UserId
-        The account the task runs as.
+        Specifies the account the task runs as. The default is SYSTEM.
         .EXAMPLE
         New-OZOTestScheduledTask -TaskName "Example" -Trigger (New-ScheduledTaskTrigger -AtStartup)
         Creates a fake task with a startup trigger, a cmd.exe action and default settings.
@@ -85,7 +85,7 @@ Function New-OZOTestScriptFile {
         .SYNOPSIS
         Creates an empty script file under the Pester TestDrive and returns its path.
         .PARAMETER Name
-        The file name.
+        Specifies the file name.
         .EXAMPLE
         $Script = New-OZOTestScriptFile -Name "Example.ps1"
         Creates TestDrive:\Example.ps1 and returns its full path.
@@ -109,9 +109,9 @@ Function New-OZOTestDefinition {
         .DESCRIPTION
         The definition has an AtReboot trigger only and no Settings, so the module defaults apply.
         .PARAMETER Name
-        The task name.
+        Specifies the task name.
         .PARAMETER Script
-        The script path.
+        Specifies the script path.
         .EXAMPLE
         New-OZOTestDefinition -Name "Example" -Script $Script | ConvertTo-Json -Depth 5 -Compress
         Returns a compressed JSON definition.
@@ -169,37 +169,43 @@ Function Add-OZOTestMock {
     }
     # Mock Register-ScheduledTask; it adds a fake task built from the real Action, Trigger and Settings objects
     Mock -ModuleName OZOTaskScheduler -CommandName Register-ScheduledTask -MockWith {
-        # Determine the folder; the real command uses the root folder by default
+        # Default to the root folder, as the real command does
         $Path = "\"
+        # Determine if TaskPath was supplied; use it
         If ([String]::IsNullOrEmpty($TaskPath) -eq $false) { $Path = $TaskPath }
         # Find an existing task with the same name in the same folder
         $Existing = @($script:OZOTestTasks | Where-Object { $_.TaskName -eq $TaskName -and $_.TaskPath -eq $Path })
         # Determine if the task exists and Force is not set
         If ($Existing.Count -gt 0 -and $Force.IsPresent -eq $false) {
-            # The task exists; fail as the real command does
+            # Task exists and Force is not set; throw as the real command does
             throw "Cannot create a file when that file already exists."
         }
         # Remove the existing task, then add the new one
         ForEach ($Task in $Existing) { $null = $script:OZOTestTasks.Remove($Task) }
         $NewTask = New-OZOTestScheduledTask -TaskName $TaskName -TaskPath $Path -Action $Action -Trigger $Trigger -Settings $Settings -UserId $User
         $script:OZOTestTasks.Add($NewTask)
+        # Return the new task
         return $NewTask
     }
     # Mock Unregister-ScheduledTask; it removes the input object, or every task whose name matches the pattern
     Mock -ModuleName OZOTaskScheduler -CommandName Unregister-ScheduledTask -RemoveParameterType InputObject -MockWith {
         # Determine if an input object was supplied
         If ($null -ne $InputObject) {
+            # Input object was supplied; target it
             $Targets = @($InputObject)
         } Else {
+            # No input object was supplied; target every task whose name matches the pattern
             $Targets = @($script:OZOTestTasks | Where-Object { $_.TaskName -like [String]@($TaskName)[0] })
         }
+        # Iterate over the targets to remove them
         ForEach ($Task in $Targets) { $null = $script:OZOTestTasks.Remove($Task) }
     }
-    # Mock Enable-ScheduledTask and Disable-ScheduledTask; they set Settings.Enabled on the matching tasks
+    # Mock Enable-ScheduledTask; it sets Settings.Enabled to true on the input object or the tasks whose name matches
     Mock -ModuleName OZOTaskScheduler -CommandName Enable-ScheduledTask -RemoveParameterType InputObject -MockWith {
         If ($null -ne $InputObject) { $Targets = @($InputObject) } Else { $Targets = @($script:OZOTestTasks | Where-Object { $_.TaskName -like [String]@($TaskName)[0] }) }
         ForEach ($Task in $Targets) { $Task.Settings.Enabled = $true }
     }
+    # Mock Disable-ScheduledTask; it sets Settings.Enabled to false on the input object or the tasks whose name matches
     Mock -ModuleName OZOTaskScheduler -CommandName Disable-ScheduledTask -RemoveParameterType InputObject -MockWith {
         If ($null -ne $InputObject) { $Targets = @($InputObject) } Else { $Targets = @($script:OZOTestTasks | Where-Object { $_.TaskName -like [String]@($TaskName)[0] }) }
         ForEach ($Task in $Targets) { $Task.Settings.Enabled = $false }
@@ -221,7 +227,7 @@ Function Get-OZOTestLogMessage {
         .SYNOPSIS
         Returns the messages that the fake logger recorded, optionally only those of one level.
         .PARAMETER Level
-        Information, Warning or Error.
+        Specifies the level to return: Information, Warning or Error. By default, messages of every level are returned.
         .EXAMPLE
         Get-OZOTestLogMessage -Level Error
         Returns the error messages.

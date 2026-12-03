@@ -32,7 +32,7 @@ Set-OZOScheduledTask
 
 The `Set-OZOScheduledTask` function replaces an existing scheduled task with a JSON definition, supplied as a file or as a compressed JSON string. The task is replaced in place, in its own Task Scheduler folder, so if the new definition can't be registered, the existing task is left unchanged. It runs `.ps1` scripts with `powershell.exe` and all other files with `cmd.exe`. If no task with that name exists, the function makes no change; use `New-OZOScheduledTask` to create it.
 
-The task is matched by the `Name` key in the definition. The definition must pass validation before the existing task is removed. For every key in the definition, see [about_OZOTaskDefinition](about_OZOTaskDefinition.md).
+The task is matched by the `Name` key in the definition. The definition must pass validation before the existing task is replaced. For every key in the definition, see [about_OZOTaskDefinition](about_OZOTaskDefinition.md).
 
 ## Examples
 
@@ -221,7 +221,7 @@ When you use the `PassThru` parameter, this function returns an [OZOTask](OZOTas
 ## Notes
 
 - This function requires Administrator privileges. The module itself can be imported only in an elevated session.
-- Errors and warnings are written through OZOLogger. In an interactive session, OZOLogger also shows them as errors and warnings, but `-ErrorAction` and `try`/`catch` on this function don't act on them. To see why the function made no change or failed, use the `Verbose` common parameter: the function writes a verbose message for each no-op and each failure. See [Logging](../README.md#logging).
+- Errors and warnings are written through OZOLogger. In a user-interactive session, such as a console window, OZOLogger also writes them as PowerShell errors and warnings, but `-ErrorAction`, `-ErrorVariable` and `try`/`catch` on this function don't act on them. To see why the function made no change or failed, use the `Verbose` common parameter: the function writes a verbose message that says what it did, or why it made no change or failed. See [Logging](../README.md#logging).
 - The task name in the definition is matched literally, and the task can be in any Task Scheduler folder. If tasks with that name exist in more than one folder, the function logs an error and makes no change.
 - The task runs `.ps1` scripts as `powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy RemoteSigned -File "<Script>" <Parameters>`, and all other files as `cmd.exe /Q /C "<Script>" <Parameters>`.
 - Tasks with `Scheduled`, `Once` or `AtReboot` triggers always run as the SYSTEM account; there is currently no JSON option to choose a different account. To run a task as a different user, create it with this module first, then change its principal in Task Scheduler or with `Set-ScheduledTask`.

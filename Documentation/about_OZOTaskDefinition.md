@@ -124,7 +124,7 @@ The following definition creates a task that runs when a user logs on. It's also
 | `AtReboot` | Whether the task runs when the computer starts. Allowed values are `true` and `false`. |
 | `AtLogon` | Whether the task runs when a user logs on. Allowed values are `true` and `false`. See [Triggers](#triggers). |
 
-The keys whose allowed values are `true` and `false` also accept the strings `"true"` and `"false"`, in any case. Any other string is read as `true`, as in earlier versions, and a warning is logged.
+The keys whose allowed values are `true` and `false` also accept the strings `"true"` and `"false"`, in any case. Any other string is read as in earlier versions, with a warning: an empty string as `false`, and any other text, such as `"no"`, as `true`.
 
 ## Triggers
 
@@ -132,7 +132,7 @@ At least one of `Scheduled`, `Once`, `AtReboot` and `AtLogon` must be `true`.
 
 - `Scheduled`, `Once` and `AtReboot` can be combined. Tasks with any of these triggers run as the SYSTEM account.
 - `AtLogon` is used only when `Scheduled`, `Once` and `AtReboot` are all `false`. When it's combined with any of them, the logon trigger isn't created, the other triggers are, and a warning is logged.
-- A task with only an `AtLogon` trigger is registered without a user account, so Task Scheduler registers it to run as the account that created it, with the "Run only when user is logged on" option and without elevated privileges. Its logon trigger starts it when any user logs on, but it runs as the account that created it, and only while that account is logged on; it doesn't run as the user who logged on. To run a script as each user who logs on, change the task's principal in Task Scheduler or with `Set-ScheduledTask` after creating it, for example to the Users group.
+- A task with only an `AtLogon` trigger is registered without a user account, so Task Scheduler sets it to run as the account that created it, with the "Run only when user is logged on" option and without elevated privileges. Its logon trigger fires when any user logs on, but the task always runs as the account that created it, and only while that account is logged on; it never runs as the user who logged on. To run a script as each user who logs on, change the task's principal after creating it, in Task Scheduler or with `Set-ScheduledTask`, for example to the Users group.
 
 Every task is created with Task Scheduler's "Run task as soon as possible after a scheduled start is missed" setting (`StartWhenAvailable`) turned on.
 
@@ -159,7 +159,7 @@ Every task is created with Task Scheduler's "Run task as soon as possible after 
 
 The "If the key is omitted" values are the defaults of `New-ScheduledTaskSettingsSet`, which the module uses to build the settings.
 
-`PT0S` has a different meaning in Task Scheduler itself: a `DeleteExpiredTaskAfter` of `PT0S` there means "delete the task as soon as it expires", and leaving the setting empty means "never delete it". The module treats `PT0S` as "never" and leaves the setting empty, so a definition can't ask for a task to be deleted the moment it expires; use a short duration such as `PT1M` instead. When the module reads a task back, an empty `DeleteExpiredTaskAfter` is returned as an empty string. For details, see [TaskSettings.DeleteExpiredTaskAfter](https://learn.microsoft.com/windows/win32/taskschd/tasksettings-deleteexpiredtaskafter).
+`PT0S` has a different meaning in Task Scheduler itself: there, a `DeleteExpiredTaskAfter` of `PT0S` means "delete the task as soon as it expires", and an empty setting means "never delete it". The module treats `PT0S` as "never" and leaves the setting empty, so a definition can't ask for a task to be deleted the moment it expires; use a short duration such as `PT1M` instead. When the module reads a task back, an empty `DeleteExpiredTaskAfter` is returned as an empty string. For details, see [TaskSettings.DeleteExpiredTaskAfter](https://learn.microsoft.com/windows/win32/taskschd/tasksettings-deleteexpiredtaskafter).
 
 ## IdleSettings
 
@@ -205,7 +205,7 @@ Invalid entries are skipped, as long as at least one entry is valid. If `Schedul
 
 | Key | Description |
 |-----|-------------|
-| `DateTime` | The date and time the task runs, as an ISO 8601 value. It must not be in the past when `Once` is the only weekly, one-time or startup trigger. |
+| `DateTime` | The date and time the task runs, as an ISO 8601 value. It must not be in the past, unless the definition also has a weekly or startup trigger; see below. |
 | `RandomDelay` | The maximum number of seconds by which the start time is randomly delayed, from `0` to `3600`. |
 
 When `Once` is `true` and `OnceDateTime` is in the past, but the definition also has a weekly (`Scheduled`) or startup (`AtReboot`) trigger, the one-time trigger is skipped with a warning and the other triggers are registered. A definition exported after its one-time trigger has passed can therefore still be used. When `Once` is the only such trigger, a past date fails validation.

@@ -4,7 +4,7 @@ BeforeAll {
     . (Join-Path -Path $PSScriptRoot -ChildPath "..\Support\OZOTestDoubles.ps1")
 }
 
-# Each Describe block covers one bug from the review, and each test failed before the bug was fixed
+# Each Describe block covers one finding from the review; its tests failed before the fix, except those that guard behaviour the fix had to keep (such as "still rejects")
 Describe "Regression tests" {
     BeforeEach {
         # Reset the fake Task Scheduler and logger, and create a script for definitions to point at

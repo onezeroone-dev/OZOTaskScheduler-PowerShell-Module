@@ -1,5 +1,5 @@
 BeforeAll {
-    # Paths of the module files
+    # Get the paths of the module files and read the manifest
     $script:ModuleFolder = Join-Path -Path $PSScriptRoot -ChildPath "..\..\OZOTaskScheduler"
     $script:Psm1Path = (Resolve-Path -LiteralPath (Join-Path -Path $script:ModuleFolder -ChildPath "OZOTaskScheduler.psm1")).ProviderPath
     $script:Psd1Path = (Resolve-Path -LiteralPath (Join-Path -Path $script:ModuleFolder -ChildPath "OZOTaskScheduler.psd1")).ProviderPath

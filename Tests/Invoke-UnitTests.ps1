@@ -6,7 +6,7 @@
 
     The script exits with the number of failed tests, so 0 means every test passed.
     .PARAMETER Output
-    The Pester output verbosity: None, Normal, Detailed or Diagnostic. The default is Normal.
+    Specifies the Pester output verbosity: None, Normal, Detailed or Diagnostic. The default is Normal.
     .EXAMPLE
     pwsh -NoProfile -File .\Tests\Invoke-UnitTests.ps1
     Runs the unit tests in PowerShell 7.
@@ -25,7 +25,8 @@ $Configuration = New-PesterConfiguration
 $Configuration.Run.Path = (Join-Path -Path $PSScriptRoot -ChildPath "Unit")
 $Configuration.Run.PassThru = $true
 $Configuration.Output.Verbosity = $Output
-# Run the tests and exit with the number of failed tests
+# Run the tests
 $Result = Invoke-Pester -Configuration $Configuration
+# Report the PowerShell and Pester versions, then exit with the number of failed tests
 Write-Verbose -Message ("PowerShell " + $PSVersionTable.PSVersion + ", Pester " + (Get-Module -Name Pester).Version)
 exit $Result.FailedCount

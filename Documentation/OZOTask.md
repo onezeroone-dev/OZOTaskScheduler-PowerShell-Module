@@ -38,7 +38,7 @@ This example gets the task and lists one row for each weekday it's scheduled on.
 - `AddTask()` runs `.ps1` scripts with `powershell.exe` and all other files with `cmd.exe`. Tasks with `Scheduled`, `Once` or `AtReboot` triggers run as `User`. A task with only an `AtLogon` trigger is registered without a user, so it runs as the account that registered it, only while that account is logged on (see [Triggers](about_OZOTaskDefinition.md#triggers)). When `AtLogon` is combined with `Scheduled`, `Once` or `AtReboot`, the logon trigger isn't created; the other triggers are.
 - The task name is matched literally; wildcard characters aren't supported. `Exists()` looks in every Task Scheduler folder. `DisableTask()`, `EnableTask()` and `RemoveTask()`, and reading a task by name, act only when the name exists in exactly one folder; when it exists in more than one, they log an error and change nothing.
 - `RemoveTask()` and `UpdateTask()` don't ask for confirmation; `Remove-OZOScheduledTask` does.
-- Errors and warnings are written through OZOLogger. The public methods return nothing; the functions use the hidden `RegisterTask()`, `SetTaskEnabled()` and `UnregisterTask()` methods, which return True on success, to write their verbose messages.
+- Errors and warnings are written through OZOLogger. `AddTask()`, `DisableTask()`, `EnableTask()`, `RemoveTask()` and `UpdateTask()` return nothing; the functions call the hidden `RegisterTask()`, `SetTaskEnabled()` and `UnregisterTask()` methods instead, which return True on success, so that they can write their verbose messages.
 
 ## Constructors
 
@@ -77,8 +77,8 @@ This example gets the task and lists one row for each weekday it's scheduled on.
 | `DisableTask()` | Disables the task if its name exists in exactly one folder. |
 | `EnableTask()` | Enables the task if its name exists in exactly one folder. |
 | `Exists()` | Returns True if a task with this exact name is registered in any Task Scheduler folder. |
-| `GetExistingTask()` | (Hidden) Finds the registered task by name and populates the properties from it. Logs an error if the name isn't found in exactly one folder. |
 | `FindTasks()` | (Hidden) Returns the registered tasks with this exact name, from every folder. |
+| `GetExistingTask()` | (Hidden) Finds the registered task by name and populates the properties from it. Logs an error if the name isn't found in exactly one folder. |
 | `GetPriorityValue()` | (Hidden) Returns `Settings.Priority` as an Int32 from 0 to 10. `Normal`, a missing value and an unrecognized value all become 7. |
 | `GetRegistrationParameters()` | (Hidden) Returns a Hashtable of parameters for `Register-ScheduledTask`, built from the definition, or null if no trigger could be built. |
 | `GetSettingsParameters()` | (Hidden) Returns a Hashtable of parameters for `New-ScheduledTaskSettingsSet`. |

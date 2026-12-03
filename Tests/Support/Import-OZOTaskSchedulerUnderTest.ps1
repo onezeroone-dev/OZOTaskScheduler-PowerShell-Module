@@ -9,7 +9,7 @@
     . "$PSScriptRoot\..\Support\Import-OZOTaskSchedulerUnderTest.ps1"
     Dot-source this script in a BeforeAll block to load the module under test.
 #>
-# Determine the path of the module source
+# Get the full path of the module source
 $ModuleSourcePath = Join-Path -Path $PSScriptRoot -ChildPath "..\..\OZOTaskScheduler\OZOTaskScheduler.psm1"
 $ModuleSourcePath = (Resolve-Path -LiteralPath $ModuleSourcePath).ProviderPath
 # Read the module source and remove only the #Requires -RunAsAdministrator line
@@ -23,6 +23,6 @@ If ($null -eq (Get-Command -Name New-OZOLogger -ErrorAction SilentlyContinue)) {
 }
 # Determine if the module is already loaded in this session
 If ($null -eq (Get-Module -Name OZOTaskScheduler)) {
-    # Module isn't loaded; import the module source as a dynamic module. It is imported only once per session: in Windows PowerShell 5.1, the methods of a class defined by a re-imported module stay bound to the first import, so mocks on a second import never reach them.
+    # Module isn't loaded; import the source as a dynamic module, only once per session, because in Windows PowerShell 5.1 a re-imported module's class methods stay bound to the first import and mocks never reach them
     New-Module -Name OZOTaskScheduler -ScriptBlock ([ScriptBlock]::Create($ModuleSourceText)) | Import-Module -Global
 }

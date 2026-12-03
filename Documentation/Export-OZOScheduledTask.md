@@ -167,8 +167,8 @@ This function writes a file and returns no output.
 ## Notes
 
 - This function requires Administrator privileges. The module itself can be imported only in an elevated session.
-- Errors and warnings are written through OZOLogger. In an interactive session, OZOLogger also shows them as errors and warnings, but `-ErrorAction` and `try`/`catch` on this function don't act on them. To see why the function made no change or failed, use the `Verbose` common parameter: the function writes a verbose message for each no-op and each failure. See [Logging](../README.md#logging).
-- The task name is matched literally; wildcard characters aren't supported. The task can be in any Task Scheduler folder. If tasks with that name exist in more than one folder, the function logs an error and makes no change.
+- Errors and warnings are written through OZOLogger. In a user-interactive session, such as a console window, OZOLogger also writes them as PowerShell errors and warnings, but `-ErrorAction`, `-ErrorVariable` and `try`/`catch` on this function don't act on them. To see why the function wrote no file, use the `Verbose` common parameter. An error writing the file itself, such as a folder that doesn't exist, is an ordinary PowerShell error, so `-ErrorAction Stop` and `try`/`catch` do act on it. See [Logging](../README.md#logging).
+- The task name is matched literally; wildcard characters aren't supported. The task can be in any Task Scheduler folder. If tasks with that name exist in more than one folder, the function logs an error and doesn't write a file.
 - The file contains every key described in [about_OZOTaskDefinition](about_OZOTaskDefinition.md) except the account; a task created from the file runs as SYSTEM unless it has only an `AtLogon` trigger.
 - The file is written as UTF-8 with a byte order mark, in both PowerShell 7 and Windows PowerShell 5.1, so `New-OZOScheduledTask` and `Set-OZOScheduledTask` read it correctly in either edition.
 - Weekly start times are written in the `h:mm tt` format with English AM and PM, for example `8:00 PM`, whatever the computer's culture, so the file can be used on a computer with any culture.

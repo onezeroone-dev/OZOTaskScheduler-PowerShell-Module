@@ -211,7 +211,7 @@ Describe "OZOTaskScheduler functions" {
             @($Exported.Schedules.WeekDay | Sort-Object) | Should -Be @("Friday", "Monday")
             $Exported.Settings.Compatibility | Should -Be "Win8"
             $Exported.Settings.IdleSettings.StopOnIdleEnd | Should -BeFalse
-            # The exported file creates the same task again under a new name
+            # Check that the exported file creates the same task again under a new name
             $script:OZOTestTasks.Clear()
             $Exported.Name = "Example Copy"
             New-OZOScheduledTask -JsonString ($Exported | ConvertTo-Json -Depth 5 -Compress)
