@@ -470,4 +470,33 @@ Describe "Regression tests" {
             Should -Invoke Register-ScheduledTask -ModuleName OZOTaskScheduler -Times 1 -Exactly -ParameterFilter { $User -eq "SYSTEM" -and $null -eq $Principal }
         }
     }
+    Describe "Bug 9b: each user who logs on gets a run of an AtLogon-only task" {
+        BeforeEach {
+            $script:Definition.AtReboot = $false
+            $script:Definition.AtLogon = $true
+        }
+        It "uses MultipleInstances Parallel when Settings is omitted" {
+            New-OZOScheduledTask -JsonString ($script:Definition | ConvertTo-Json -Depth 5 -Compress)
+            [String]$script:OZOTestTasks[0].Settings.MultipleInstances | Should -Be "Parallel"
+        }
+        It "uses MultipleInstances Parallel when Settings doesn't set it" {
+            $script:Definition | Add-Member -NotePropertyName Settings -NotePropertyValue ([PSCustomObject]@{ Compatibility = "Win8"; Hidden = $true })
+            New-OZOScheduledTask -JsonString ($script:Definition | ConvertTo-Json -Depth 5 -Compress)
+            [String]$script:OZOTestTasks[0].Settings.MultipleInstances | Should -Be "Parallel"
+        }
+        It "respects an explicit MultipleInstances value <Value>" -ForEach @(
+            @{ Value = "Queue" }
+            @{ Value = "IgnoreNew" }
+        ) {
+            $script:Definition | Add-Member -NotePropertyName Settings -NotePropertyValue ([PSCustomObject]@{ Compatibility = "Win8"; MultipleInstances = $Value })
+            New-OZOScheduledTask -JsonString ($script:Definition | ConvertTo-Json -Depth 5 -Compress)
+            [String]$script:OZOTestTasks[0].Settings.MultipleInstances | Should -Be $Value
+        }
+        It "keeps the module default IgnoreNew for a task with other triggers" {
+            $script:Definition.AtLogon = $false
+            $script:Definition.AtReboot = $true
+            New-OZOScheduledTask -JsonString ($script:Definition | ConvertTo-Json -Depth 5 -Compress)
+            [String]$script:OZOTestTasks[0].Settings.MultipleInstances | Should -Be "IgnoreNew"
+        }
+    }
 }

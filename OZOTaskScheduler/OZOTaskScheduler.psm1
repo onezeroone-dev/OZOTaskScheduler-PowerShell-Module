@@ -103,6 +103,8 @@ Class OZOTask {
     [OZOOnceDateTime] $OnceDateTime = $null
     # PROPERTIES: Hidden PSCustomObjects
     Hidden [PSCustomObject] $ozoLogger = $null
+    # PROPERTIES: Hidden Booleans
+    Hidden [Boolean] $DefaultSettingsApplied = $false
     # PROPERTIES: Hidden Strings
     Hidden [String] $TaskPath = $null
     # PROPERTIES: PSCustomObjects
@@ -235,7 +237,8 @@ Class OZOTask {
             }
             # Determine if Settings is null
             If ($null -eq $this.Settings) {
-                # Settings is null; set to default
+                # Settings is null; remember that the module's defaults are used, then set them
+                $this.DefaultSettingsApplied = $true
                 $this.Settings = [PSCustomObject]@{
                     AllowDemandStart             = $true
                     AllowHardTerminate           = $true
@@ -686,6 +689,11 @@ Class OZOTask {
         } ElseIf ($this.AtLogon -eq $true -And $this.Scheduled -eq $false -And $this.Once -eq $false -And $this.AtReboot -eq $false) {
             # AtLogon is the only trigger; create a logon trigger and add it to Triggers
             $Triggers.Add((New-ScheduledTaskTrigger -AtLogOn))
+            # Determine if the definition doesn't set MultipleInstances itself (Settings omitted, or the key omitted or unsupported)
+            If ($this.DefaultSettingsApplied -eq $true -Or [String]::IsNullOrEmpty($this.Settings.MultipleInstances) -eq $true) {
+                # MultipleInstances isn't set by the definition; use Parallel, because instances are counted per task, not per user, so with IgnoreNew a second user who logs on during the first user's run gets no run
+                $SettingsParameters.MultipleInstances = "Parallel"
+            }
             # Set Register-ScheduledTask parameters with the Users group as principal, so the task runs unelevated as whichever user logs on; the well-known SID works in every Windows language
             $ScheduledTaskParameters = @{
                 TaskName  = $this.Name
@@ -1215,7 +1223,7 @@ Function New-OZOScheduledTask {
         .LINK
         https://github.com/onezeroone-dev/OZOTaskScheduler-PowerShell-Module/blob/main/Documentation/New-OZOScheduledTask.md
         .NOTES
-        This function requires Administrator privileges. The task name in the definition is matched literally. If a task with that name already exists in any Task Scheduler folder, the function makes no change. New tasks are created in the root folder. Errors and warnings are written through OZOLogger; use -Verbose to see why the function made no change or failed. Tasks with Scheduled, Once or AtReboot triggers run as SYSTEM. A task with only an AtLogon trigger is registered for the built-in Users group (S-1-5-32-545), so it runs as whichever user logs on, without elevated privileges.
+        This function requires Administrator privileges. The task name in the definition is matched literally. If a task with that name already exists in any Task Scheduler folder, the function makes no change. New tasks are created in the root folder. Errors and warnings are written through OZOLogger; use -Verbose to see why the function made no change or failed. Tasks with Scheduled, Once or AtReboot triggers run as SYSTEM. A task with only an AtLogon trigger is registered for the built-in Users group (S-1-5-32-545), so it runs as whichever user logs on, without elevated privileges, and unless Settings sets MultipleInstances it uses Parallel, so each user who logs on gets a run.
     #>
     # Parameters
     [CmdletBinding(SupportsShouldProcess=$true)]Param (
@@ -1336,7 +1344,7 @@ Function Set-OZOScheduledTask {
         .LINK
         https://github.com/onezeroone-dev/OZOTaskScheduler-PowerShell-Module/blob/main/Documentation/Set-OZOScheduledTask.md
         .NOTES
-        This function requires Administrator privileges. The task name in the definition is matched literally, and the task can be in any Task Scheduler folder. If tasks with that name exist in more than one folder, the function logs an error and makes no change. Errors and warnings are written through OZOLogger; use -Verbose to see why the function made no change or failed. Tasks with Scheduled, Once or AtReboot triggers run as SYSTEM. A task with only an AtLogon trigger is registered for the built-in Users group (S-1-5-32-545), so it runs as whichever user logs on, without elevated privileges; a task created by an earlier version of the module keeps its old account until this function replaces it.
+        This function requires Administrator privileges. The task name in the definition is matched literally, and the task can be in any Task Scheduler folder. If tasks with that name exist in more than one folder, the function logs an error and makes no change. Errors and warnings are written through OZOLogger; use -Verbose to see why the function made no change or failed. Tasks with Scheduled, Once or AtReboot triggers run as SYSTEM. A task with only an AtLogon trigger is registered for the built-in Users group (S-1-5-32-545), so it runs as whichever user logs on, without elevated privileges, and unless Settings sets MultipleInstances it uses Parallel, so each user who logs on gets a run; a task created by an earlier version of the module keeps its old account until this function replaces it.
     #>
     # Parameters
     [CmdletBinding(SupportsShouldProcess=$true)]Param (

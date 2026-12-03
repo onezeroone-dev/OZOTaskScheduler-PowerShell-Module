@@ -93,7 +93,7 @@ The following definition creates a task that runs when a user logs on. It's also
             "StopOnIdleEnd":false,
             "RestartOnIdle":false
         },
-        "MultipleInstances":"IgnoreNew",
+        "MultipleInstances":"Parallel",
         "Priority":"Normal",
         "RunOnlyIfNetworkAvailable":false,
         "WakeToRun":false
@@ -133,7 +133,7 @@ At least one of `Scheduled`, `Once`, `AtReboot` and `AtLogon` must be `true`.
 - `Scheduled`, `Once` and `AtReboot` can be combined. Tasks with any of these triggers run as the SYSTEM account.
 - `AtLogon` is used only when `Scheduled`, `Once` and `AtReboot` are all `false`. When it's combined with any of them, the logon trigger isn't created, the other triggers are, and a warning is logged.
 - A task with only an `AtLogon` trigger runs as the user who logs on. It's registered with the built-in Users group as its principal (the well-known SID `S-1-5-32-545`, so it works in every Windows language) and the `Limited` run level, so when a member of Users logs on, the task runs in that user's session, as that user, without elevated privileges. By default every account that can log on, administrators included, is a member of Users. In Task Scheduler the task shows the Users group as the account and "Run only when user is logged on".
-- What happens when a second user logs on while the task is still running for the first user hasn't been tested; the [`MultipleInstances`](#settings) setting may stop the second run.
+- Each user who logs on gets their own run, even while the task is still running for another user. Task Scheduler counts a task's running instances per task, not per user, so for a task with only an `AtLogon` trigger the module sets [`MultipleInstances`](#settings) to `Parallel` unless `Settings` sets it. If you set `MultipleInstances` to `IgnoreNew` for such a task, a user who logs on while another user's run is still going gets no run.
 - A task with only an `AtLogon` trigger that was created by an earlier version of the module runs as the account that created it, and only while that account is logged on. `Set-OZOScheduledTask` replaces it with a task registered for the Users group.
 
 Every task is created with Task Scheduler's "Run task as soon as possible after a scheduled start is missed" setting (`StartWhenAvailable`) turned on.
@@ -154,7 +154,7 @@ Every task is created with Task Scheduler's "Run task as soon as possible after 
 | `ExecutionTimeLimit` | The longest the task may run, as an ISO 8601 duration such as `PT72H`. `PT0S` means no limit. | `PT0S` | `PT72H` |
 | `Hidden` | Whether the task is hidden in the Task Scheduler window. | `false` | `false` |
 | `IdleSettings` | Idle settings. See [IdleSettings](#idlesettings). | See below | See below |
-| `MultipleInstances` | What happens when the task is started while it's already running: `IgnoreNew`, `Parallel` or `Queue`. Any other value is ignored with a warning. | `IgnoreNew` | `IgnoreNew` |
+| `MultipleInstances` | What happens when the task is started while it's already running: `IgnoreNew`, `Parallel` or `Queue`. Any other value is ignored with a warning. For a task with only an `AtLogon` trigger, the default in both columns is `Parallel`; see [Triggers](#triggers). | `IgnoreNew` | `IgnoreNew` |
 | `Priority` | The process priority, from `0` (highest) to `10` (lowest), or `Normal`, which means `7`. Any other value is replaced with `7` and a warning is logged. | `7` | `7` |
 | `RunOnlyIfNetworkAvailable` | Whether the task runs only when a network connection is available. | `false` | `false` |
 | `WakeToRun` | Whether the computer wakes from sleep to run the task. | `false` | `false` |
