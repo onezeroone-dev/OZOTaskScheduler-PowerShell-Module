@@ -7,7 +7,7 @@ OZOTaskScheduler is a PowerShell module for managing Windows Task Scheduler task
 - Windows, with the built-in ScheduledTasks module.
 - Windows PowerShell 5.1.
 - An elevated (Administrator) session. The module declares `#Requires -RunAsAdministrator`, so `Import-Module` fails in a session that isn't elevated.
-- The [OZO](https://github.com/onezeroone-dev/OZO-PowerShell-Module) and [OZOLogger](https://github.com/onezeroone-dev/OZOLogger-PowerShell-Module) modules. `Install-Module` installs them automatically.
+- The [OZOLogger](https://github.com/onezeroone-dev/OZOLogger-PowerShell-Module) module. `Install-Module` installs it automatically.
 
 ## Installation
 
@@ -69,7 +69,7 @@ The repository has two sets of tests: a unit test suite that runs anywhere, and 
 
 ### Unit tests
 
-The unit tests are in the `Tests` folder and use [Pester](https://pester.dev) 5.5 or later. They replace Task Scheduler and OZOLogger with test doubles, so they don't need an elevated session, don't need the OZO or OZOLogger modules, and don't change anything on the computer. From the repository root, run them in both PowerShell 7 and Windows PowerShell 5.1:
+The unit tests are in the `Tests` folder and use [Pester](https://pester.dev) 5.5 or later. They replace Task Scheduler and OZOLogger with test doubles, so they don't need an elevated session, don't need the OZOLogger module, and don't change anything on the computer. From the repository root, run them in both PowerShell 7 and Windows PowerShell 5.1:
 
 ```powershell
 pwsh -NoProfile -File .\Tests\Invoke-UnitTests.ps1
@@ -86,7 +86,7 @@ Invoke-ScriptAnalyzer -Path . -Recurse -Settings .\PSScriptAnalyzerSettings.psd1
 
 ### Integration test
 
-The integration test, `ozotaskscheduler-test.ps1`, creates, changes and removes **real scheduled tasks** on the computer it runs on, so run it on a test computer or virtual machine. From the repository root, in an elevated session with the OZO and OZOLogger modules installed, run:
+The integration test, `ozotaskscheduler-test.ps1`, creates, changes and removes **real scheduled tasks** on the computer it runs on, so run it on a test computer or virtual machine. From the repository root, in an elevated session with the OZOLogger module installed, run:
 
 ```powershell
 .\ozotaskscheduler-test.ps1

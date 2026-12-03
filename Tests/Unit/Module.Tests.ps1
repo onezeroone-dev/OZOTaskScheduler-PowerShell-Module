@@ -27,6 +27,17 @@ Describe "Module files" {
         $Bytes = [System.IO.File]::ReadAllBytes($script:Psm1Path)
         @($Bytes | Where-Object { $_ -gt 127 }).Count | Should -Be 0
     }
+    It "has no trailing whitespace in the .psm1" {
+        @(Get-Content -LiteralPath $script:Psm1Path | Where-Object { $_ -match '[ \t]+$' }).Count | Should -Be 0
+    }
+    It "spells the CmdletBinding attribute consistently" {
+        (Get-Content -LiteralPath $script:Psm1Path -Raw) | Should -Not -MatchExactly 'CmdLetBinding'
+    }
+    It "spells every return keyword in lowercase" {
+        $Tokens = $null
+        $null = [System.Management.Automation.Language.Parser]::ParseFile($script:Psm1Path, [ref]$Tokens, [ref]$null)
+        @($Tokens | Where-Object { $_.Kind -eq [System.Management.Automation.Language.TokenKind]::Return -and $_.Text -cne "return" }).Count | Should -Be 0
+    }
 }
 
 Describe "Module manifest" {
@@ -40,6 +51,9 @@ Describe "Module manifest" {
     }
     It "requires the OZOLogger module" {
         $script:Manifest.RequiredModules | Should -Contain "OZOLogger"
+    }
+    It "doesn't require the OZO module, which the code doesn't use" {
+        $script:Manifest.RequiredModules | Should -Not -Contain "OZO"
     }
     It "uses OZOTaskScheduler.psm1 as the root module" {
         $script:Manifest.RootModule | Should -Be "OZOTaskScheduler.psm1"

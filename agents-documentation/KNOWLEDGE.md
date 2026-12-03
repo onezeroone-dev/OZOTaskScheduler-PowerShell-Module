@@ -6,8 +6,8 @@ Labels: **Verified** (observed or tested, with evidence) | **Inferred**
 ## Environment and commands
 
 - **Integration test:** `.\ozotaskscheduler-test.ps1` from the repo root, in
-  an elevated Windows PowerShell 5.1 session with the `OZO` and `OZOLogger`
-  modules installed. It imports the module from the repo's
+  an elevated Windows PowerShell 5.1 session with the `OZOLogger`
+  module installed. It imports the module from the repo's
   `OZOTaskScheduler` folder, creates and removes real tasks named
   `OZOTaskScheduler Integration*`, and leaves staged files in
   `%SYSTEMDRIVE%\Temp`. Run it on a test machine, not the host. **Verified**
@@ -105,7 +105,7 @@ value. **Verified** against Microsoft Learn (TaskSettings.DeleteExpiredTaskAfter
 | 8 | Integration test prompts at Remove | Fixed (commit 2) |
 | 9 | AtLogon-only principal unverified | Verified and documented (commit 13); whether to set a principal is still the human's decision |
 | 10 | Past OnceDateTime blocks Set | Fixed (commit 12): warn and skip, as decided; still rejected when Once is the only weekly/one-time/startup trigger |
-| 11 | Style nits; unused `OZO` in RequiredModules | Open |
+| 11 | Style nits; unused `OZO` in RequiredModules | Fixed (commit 14): `return` lowercase, `CmdletBinding`, no trailing whitespace, PascalCase locals, single space in the action argument (N3), `OZO` removed |
 | C1 | `TaskName` is a wildcard and matches every folder (Critical) | Fixed (commit 3) |
 | I1 | A `Settings` block without `Compatibility` throws | Fixed (commit 5) |
 | I2 | Weekly `StartTime` read back in the current culture (5.1 de-DE: 8 PM becomes 8 AM) | Fixed (commit 7) |
@@ -129,7 +129,8 @@ value. **Verified** against Microsoft Learn (TaskSettings.DeleteExpiredTaskAfter
   unregisters. In the lab on 2026-12-03, a task's `LastRunTime` and
   `LastTaskResult` (Get-ScheduledTaskInfo) and a custom ACE added to its
   security descriptor (via the Schedule.Service COM object) were all
-  unchanged after `Set`. **Verified** (OZO AD lab client, 5.1).- **AtLogon-only tasks (bug 9).** Registered without `-User`, so Task
+  unchanged after `Set`. **Verified** (OZO AD lab client, 5.1).
+- **AtLogon-only tasks (bug 9).** Registered without `-User`, so Task
   Scheduler uses the registering account: in the lab on 2026-12-03, as
   `CONTOSO\Administrator` from an elevated session, the task got
   `Principal.UserId` = Administrator (SID ...-500), `LogonType`
@@ -139,5 +140,7 @@ value. **Verified** against Microsoft Learn (TaskSettings.DeleteExpiredTaskAfter
   registering admin, only while that admin is logged on, not as the user who
   logged on. **Inferred** (no second-user logon was tested). Setting an
   explicit principal (for example `GroupId` BUILTIN\Users, `LogonType`
-  Interactive) is an open decision for the human.- Tasks created from JSON with a `Scheduled`, `Once` or `AtReboot` trigger run as `SYSTEM`, and every task gets
+  Interactive) is an open decision for the human.
+- Tasks created from JSON with a `Scheduled`, `Once` or `AtReboot` trigger
+  run as `SYSTEM`, and every task gets
   `StartWhenAvailable`. **Verified** by Commela from the code.

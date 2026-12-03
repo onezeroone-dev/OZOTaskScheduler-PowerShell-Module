@@ -145,7 +145,7 @@ Class OZOTask {
         $this.AtLogon    = $AtLogon
         $this.AtReboot   = $AtReboot
         $this.Once       = $Once
-        $this.Scheduled  = $Scheduled       
+        $this.Scheduled  = $Scheduled
         # Create a logger object
         $this.ozoLogger = (New-OZOLogger)
         # Iterate over Schedules
@@ -610,22 +610,22 @@ Class OZOTask {
     Hidden [Hashtable] GetRegistrationParameters() {
         # Local variables
         [System.Collections.Generic.List[Microsoft.Management.Infrastructure.CimInstance]] $Triggers = @()
-        $actionParameters = @{}
-        $settingsParameters = @{}
-        $scheduledTaskParameters = @{}
+        $ActionParameters = @{}
+        $SettingsParameters = @{}
+        $ScheduledTaskParameters = @{}
         # Build the action, settings and triggers; the definition has already been validated
         ## ACTION PARAMETERS
         # Determine if the script is a PowerShell script
         If ([System.IO.Path]::GetExtension($this.Script) -eq ".ps1") {
             # Script is PowerShell; set action parameters for powershell.exe
-            $actionParameters = @{
+            $ActionParameters = @{
                 Execute = 'powershell.exe'
-                Argument = ('-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy RemoteSigned  -File "' + $this.Script + '" ' + $this.Parameters)
+                Argument = ('-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy RemoteSigned -File "' + $this.Script + '" ' + $this.Parameters)
                 WorkingDirectory = $this.Directory
             }
         } Else {
             # Script is not PowerShell; set action parameters for cmd.exe
-            $actionParameters = @{
+            $ActionParameters = @{
                 Execute = "cmd.exe"
                 Argument = ('/Q /C "' + $this.Script + '" ' + $this.Parameters)
                 WorkingDirectory = $this.Directory
@@ -633,11 +633,11 @@ Class OZOTask {
         }
         ## SETTINGS PARAMETERS
         # Build settings parameters from Settings
-        $settingsParameters = $this.GetSettingsParameters()
+        $SettingsParameters = $this.GetSettingsParameters()
         # Determine if Disabled is set
         If ($this.Disabled -eq $true) {
             # Disabled is set; add the Disable parameter
-            $settingsParameters.Disable = $true
+            $SettingsParameters.Disable = $true
         }
         ## TRIGGERS AND SCHEDULED TASK PARAMETERS
         # Determine if at least one of Scheduled, Once or AtReboot is true
@@ -673,7 +673,7 @@ Class OZOTask {
                 $Triggers.Add((New-ScheduledTaskTrigger -AtStartup))
             }
             # Set Register-ScheduledTask parameters, including User
-            $scheduledTaskParameters = @{
+            $ScheduledTaskParameters = @{
                 TaskName = $this.Name
                 User     = $this.User
                 Action   = (New-ScheduledTaskAction @actionParameters)
@@ -685,7 +685,7 @@ Class OZOTask {
             # AtLogon is the only trigger; create a logon trigger and add it to Triggers
             $Triggers.Add((New-ScheduledTaskTrigger -AtLogOn))
             # Set Register-ScheduledTask parameters, without User
-            $scheduledTaskParameters = @{
+            $ScheduledTaskParameters = @{
                 TaskName = $this.Name
                 Action   = (New-ScheduledTaskAction @actionParameters)
                 Trigger  = $Triggers
@@ -693,7 +693,7 @@ Class OZOTask {
             }
         }
         # Determine if DeleteExpiredTaskAfter is set
-        If ($settingsParameters.ContainsKey("DeleteExpiredTaskAfter") -eq $true) {
+        If ($SettingsParameters.ContainsKey("DeleteExpiredTaskAfter") -eq $true) {
             # DeleteExpiredTaskAfter is set; iterate over Triggers, since registration fails unless every trigger has an EndBoundary
             ForEach ($Trigger in $Triggers) {
                 # Determine if the trigger does not already have an EndBoundary
@@ -710,7 +710,7 @@ Class OZOTask {
             return $null
         }
         # Return the Register-ScheduledTask parameters
-        return $scheduledTaskParameters
+        return $ScheduledTaskParameters
     }
     # METHODS: RegisterTask method
     Hidden [Boolean] RegisterTask([Boolean]$Replace) {
@@ -926,7 +926,7 @@ Class OZOJsonTask {
             return $false
         }
         # Return
-        Return $Return
+        return $Return
     }
 }
 # FUNCTIONS
@@ -960,7 +960,7 @@ Function Disable-OZOScheduledTask {
         This function requires Administrator privileges. The task name is matched literally; wildcard characters aren't supported. The task can be in any Task Scheduler folder. If tasks with that name exist in more than one folder, the function logs an error and makes no change. Errors and warnings are written through OZOLogger; use -Verbose to see why the function made no change or failed.
     #>
     # Parameters
-    [CmdLetBinding(SupportsShouldProcess=$true)] Param (
+    [CmdletBinding(SupportsShouldProcess=$true)] Param (
         [Parameter(Mandatory=$true,HelpMessage="Specifies the name of the scheduled task to disable.")][String]$TaskName,
         [Parameter(Mandatory=$false,HelpMessage="Returns an OZOTask object that represents the disabled task. By default, this function doesn't generate any output.")][Switch]$PassThru
     )
@@ -1017,7 +1017,7 @@ Function Enable-OZOScheduledTask {
         This function requires Administrator privileges. The task name is matched literally; wildcard characters aren't supported. The task can be in any Task Scheduler folder. If tasks with that name exist in more than one folder, the function logs an error and makes no change. Errors and warnings are written through OZOLogger; use -Verbose to see why the function made no change or failed.
     #>
     # Parameters
-    [CmdLetBinding(SupportsShouldProcess=$true)] Param (
+    [CmdletBinding(SupportsShouldProcess=$true)] Param (
         [Parameter(Mandatory=$true,HelpMessage="Specifies the name of the scheduled task to enable.")][String] $TaskName,
         [Parameter(Mandatory=$false,HelpMessage="Returns an OZOTask object that represents the enabled task. By default, this function doesn't generate any output.")][Switch]$PassThru
     )
@@ -1072,7 +1072,7 @@ Function Export-OZOScheduledTask {
         This function requires Administrator privileges. The task name is matched literally; wildcard characters aren't supported. The task can be in any Task Scheduler folder. If tasks with that name exist in more than one folder, the function logs an error and makes no change. Errors and warnings are written through OZOLogger; use -Verbose to see why the function made no change or failed.
     #>
     # Parameters
-    [CmdLetBinding(SupportsShouldProcess=$true)] Param (
+    [CmdletBinding(SupportsShouldProcess=$true)] Param (
         [Parameter(Mandatory=$true,HelpMessage="Specifies the path of the JSON file to write. An existing file is overwritten.")][String]$OutFile,
         [Parameter(Mandatory=$true,HelpMessage="Specifies the name of the scheduled task to export.")][String]$TaskName
     )
@@ -1133,7 +1133,7 @@ Function Get-OZOScheduledTask {
         This function requires Administrator privileges. The task name is matched literally; wildcard characters aren't supported. The task can be in any Task Scheduler folder. If tasks with that name exist in more than one folder, the function logs an error and returns an object with only its Name property set. Errors and warnings are written through OZOLogger; use -Verbose to see why the function made no change or failed.
     #>
     # Parameters
-    [CmdLetBinding()] Param (
+    [CmdletBinding()] Param (
         [Parameter(Mandatory=$true,HelpMessage="Specifies the name of the scheduled task to get.")][String] $TaskName
     )
     # Get the task
@@ -1181,7 +1181,7 @@ Function New-OZOScheduledTask {
         This function requires Administrator privileges. The task name in the definition is matched literally. If a task with that name already exists in any Task Scheduler folder, the function makes no change. New tasks are created in the root folder. Errors and warnings are written through OZOLogger; use -Verbose to see why the function made no change or failed.
     #>
     # Parameters
-    [CmdLetBinding(SupportsShouldProcess=$true)]Param (
+    [CmdletBinding(SupportsShouldProcess=$true)]Param (
         [Parameter(Mandatory=$true,HelpMessage="Specifies the path to a JSON file that defines the task.",ParameterSetName="JsonFile")][String]$JsonFile,
         [Parameter(Mandatory=$true,HelpMessage="Specifies a compressed JSON string that defines the task.",ParameterSetName="JsonString")][String]$JsonString,
         [Parameter(Mandatory=$false,HelpMessage="Returns an OZOTask object that represents the created task. By default, this function doesn't generate any output.")][Switch]$PassThru
@@ -1246,7 +1246,7 @@ Function Remove-OZOScheduledTask {
         This function requires Administrator privileges. The task name is matched literally; wildcard characters aren't supported. The task can be in any Task Scheduler folder. If tasks with that name exist in more than one folder, the function logs an error and makes no change. Errors and warnings are written through OZOLogger; use -Verbose to see why the function made no change or failed.
     #>
     # Parameters
-    [CmdLetBinding(SupportsShouldProcess=$true,ConfirmImpact="High")]Param (
+    [CmdletBinding(SupportsShouldProcess=$true,ConfirmImpact="High")]Param (
         [Parameter(Mandatory=$true,HelpMessage="Specifies the name of the scheduled task to remove.")][String]$TaskName
     )
     # Get the task
@@ -1302,7 +1302,7 @@ Function Set-OZOScheduledTask {
         This function requires Administrator privileges. The task name in the definition is matched literally, and the task can be in any Task Scheduler folder. If tasks with that name exist in more than one folder, the function logs an error and makes no change. Errors and warnings are written through OZOLogger; use -Verbose to see why the function made no change or failed.
     #>
     # Parameters
-    [CmdLetBinding(SupportsShouldProcess=$true)]Param (
+    [CmdletBinding(SupportsShouldProcess=$true)]Param (
         [Parameter(Mandatory=$true,HelpMessage="Specifies the path to a JSON file that defines the task.",ParameterSetName="JsonFile")][String]$JsonFile,
         [Parameter(Mandatory=$true,HelpMessage="Specifies a compressed JSON string that defines the task.",ParameterSetName="JsonString")][String]$JsonString,
         [Parameter(Mandatory=$false,HelpMessage="Returns an OZOTask object that represents the updated task. By default, this function doesn't generate any output.")][Switch]$PassThru
