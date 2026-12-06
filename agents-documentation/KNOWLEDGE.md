@@ -149,6 +149,14 @@ errors; `2>$null` hides them; a global `$ErrorActionPreference = 'Stop'`
 makes them terminating. Services and SYSTEM tasks get only the event log.
 **Verified** (Commela, pwsh 7 and 5.1, 2026-12-03).
 
+Refined for scripts (Commela, OZO-PowerShell-Script-Template, pwsh 7 and
+5.1, 2026-12-05): a script started with `pwsh -File <script> -ErrorAction
+Stop` (or `powershell.exe -File`) stops at the first OZOLogger error and
+exits 1. Run in-session as `& <script> -ErrorAction Stop`, it does **not**
+stop: both errors are written, the script finishes, and `$LASTEXITCODE` is
+1. A caller's `$ErrorActionPreference = 'Stop'` makes the first error
+terminating, and the caller can catch it. **Verified**.
+
 ## Architecture and key facts
 
 - Public functions: Disable-, Enable-, Export-, Get-, New-, Remove- and
