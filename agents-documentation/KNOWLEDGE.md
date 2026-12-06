@@ -157,6 +157,21 @@ stop: both errors are written, the script finishes, and `$LASTEXITCODE` is
 1. A caller's `$ErrorActionPreference = 'Stop'` makes the first error
 terminating, and the caller can catch it. **Verified**.
 
+### Licence and manifest findings (Lawra, 2026-12-05)
+
+Found while reviewing OZO-PowerShell-Script-Template; not yet fixed. Fix
+them at the next touch, following "Copyright notices" in the global
+`CLAUDE.md` (GPL-2.0-only, a copyright line, a README License section).
+
+- `OZOTaskScheduler/OZOTaskScheduler.psd1:19` says "GNU Public License";
+  it should be "GNU General Public License, version 2 only (GPL-2.0-only)",
+  and there's no copyright line. **Verified** (reading).
+- `OZOTaskScheduler.psd1:15`: `Author` names "GitHub Copilot (Claude Sonnet
+  5)" beside the human. Lawra suggests keeping `Author` human and crediting
+  AI help only in the README Acknowledgements, since US copyright doesn't
+  recognise AI authorship. Not urgent; the human decides. **Verified**
+  (reading).
+
 ## Architecture and key facts
 
 - Public functions: Disable-, Enable-, Export-, Get-, New-, Remove- and
