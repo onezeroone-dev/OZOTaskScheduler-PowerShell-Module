@@ -31,10 +31,12 @@ Legend: `[x]` done | `[~]` in progress | `[ ]` pending | `[-]` dropped
   passes on 7.6 (workstation), integration test passes on 7.7.0 in the OZO
   AD lab client. The README and manifest (`CompatiblePSEditions` Desktop and
   Core) now claim support.
-- [~] **M6: Gallery release 1.1.0**: version chosen by the human
-  2026-12-03; the manifest and CHANGELOG say 1.1.0, and a pull request is
-  open. The human merges, creates the GitHub release, signs the module and
-  publishes it to the PowerShell Gallery.
+- [x] **M6: Gallery release 1.1.0**: merged (PR #4) 2026-12-03, GitHub
+  release v1.1.0, published to the PowerShell Gallery 2026-12-06 (checked
+  with `Find-Module` 2026-12-07).
+- [ ] **M7: Bring up to the 2026-12-07 standard**: licence notices,
+  UTF-8 manifest, SECURITY.md, `.gitattributes`, help check, Pshelly's
+  look, Commela, Contesta (STATUS next steps).
 
 ## Plan variants
 

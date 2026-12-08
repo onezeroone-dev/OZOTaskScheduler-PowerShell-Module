@@ -1,5 +1,14 @@
 # Log
 
+
+## 2026-12-07
+
+- Agents: consultant (Lawra and Commela findings recorded from other repos)
+- Recorded that 1.1.0 is released and on the Gallery (2026-12-06), the
+  human's decision that `Author` becomes human only, and Commela's
+  suspected stray "Parameters" in help. Queued for the PowerShell modules
+  pass; no code changed.
+
 ## 2026-12-03 (night): Follow-ups and release 1.1.0
 
 - Pshelly fixed D1 (Export reported success after a failed write) and bug 9
