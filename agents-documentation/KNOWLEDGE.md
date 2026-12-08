@@ -219,3 +219,13 @@ them at the next touch, following "Copyright notices" in the global
 - Tasks created from JSON with a `Scheduled`, `Once` or `AtReboot` trigger
   run as `SYSTEM`, and every task gets
   `StartWhenAvailable`. **Verified** by Commela from the code.
+
+### Help: possible stray "Parameters" in .NOTES (Commela, 2026-12-07)
+
+Found in OZOLogger: a `# Parameters` comment directly after a help block's
+`#>` is appended to `.NOTES` by Get-Help (a known pitfall in
+`claude/knowledge/powershell-pitfalls.md`). OZOTaskScheduler's functions
+have the same adjacency, so their help probably ends `.NOTES` with a stray
+"Parameters". **Inferred**, not checked (the module needs elevation to
+import). Fix: a blank line between `#>` and the comment; confirm in an
+elevated session during the next pass.
