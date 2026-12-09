@@ -102,4 +102,12 @@ Describe "Comment-based help" {
         @($Help.Examples.Example).Count | Should -BeGreaterThan 0
         ($Help.relatedLinks | Out-String) | Should -Match "github.com/onezeroone-dev/OZOTaskScheduler-PowerShell-Module"
     }
+    It "<_> doesn't end its notes with the '# Parameters' comment that follows the help block" -ForEach @(
+        "Disable-OZOScheduledTask", "Enable-OZOScheduledTask", "Export-OZOScheduledTask", "Get-OZOScheduledTask",
+        "New-OZOScheduledTask", "Remove-OZOScheduledTask", "Set-OZOScheduledTask"
+    ) {
+        $Notes = ((Get-Help -Name $_ -Full).alertSet | Out-String).Trim()
+        $Notes | Should -Not -BeNullOrEmpty
+        $Notes | Should -Not -Match '(?s)Parameters$'
+    }
 }
