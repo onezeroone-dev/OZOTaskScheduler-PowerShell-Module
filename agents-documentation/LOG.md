@@ -1,5 +1,12 @@
 # Log
 
+## 2026-12-09: Release v1.1.1
+
+- Squash-merged PR #5 into `main` (`6901a13`); GitHub release
+  [v1.1.1](https://github.com/onezeroone-dev/OZOTaskScheduler-PowerShell-Module/releases/tag/v1.1.1);
+  `development` rebuilt from `main`. Next: the human publishes to the
+  Gallery, the consultant verifies.
+
 ## 2026-12-08/09: the 1.1.1 cycle
 
 - Agents: consultant, Pshelly, Commela, Lawra, PaulBlart, Contesta.

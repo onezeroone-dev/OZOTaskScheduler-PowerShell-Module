@@ -2,8 +2,10 @@
 
 Last handoff: 2026-12-09
 
-The **1.1.1 cycle is finished on `development`** and ready for
-merge-release (PLAN M7 done, M8 next). The changes:
+**Version 1.1.1 is released on GitHub** (PR #5, release
+[v1.1.1](https://github.com/onezeroone-dev/OZOTaskScheduler-PowerShell-Module/releases/tag/v1.1.1),
+2026-12-09) and waits for the human to publish it to the PowerShell
+Gallery (PLAN M8; step 1 below is done, steps 2-3 remain). The changes:
 
 - licence notices and a human-only Author;
 - the manifest re-encoded to UTF-8 with a BOM;
@@ -29,7 +31,7 @@ None.
 
 ## Next steps
 
-1. **merge-release** (the `merge-release` skill). Version 1.1.1:
+1. **Done 2026-12-09:** merge-release (the `merge-release` skill). Version 1.1.1:
    - set `ModuleVersion` to `'1.1.1'` in `OZOTaskScheduler/OZOTaskScheduler.psd1`
      (it still reads 1.1.0);
    - the CHANGELOG rows already say 1.1.1;
