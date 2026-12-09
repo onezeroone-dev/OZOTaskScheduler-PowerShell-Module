@@ -15,7 +15,7 @@ class OZOJsonTask
 ## Remarks
 
 - Exactly one of `JsonFile` and `JsonString` must be provided. If both or neither are provided, or the JSON can't be read, an error is logged and `Task` stays null.
-- The `OZOTask` is always created with `User` set to `SYSTEM`.
+- The `OZOTask` is always created with `User` set to `SYSTEM`; see [Securing the files a task uses](about_OZOTaskDefinition.md#securing-the-files-a-task-uses).
 - The `Disabled`, `AtLogon`, `AtReboot`, `Once` and `Scheduled` values are converted with `ConvertToBoolean()`, so the strings "true" and "false" are read correctly.
 - `OZOJsonTask` checks only that the JSON can be read, and warns about those five keys when they hold any other string. The task definition itself is checked by `OZOTask.Validates()`.
 

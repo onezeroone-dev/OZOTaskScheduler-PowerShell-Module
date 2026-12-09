@@ -21,9 +21,9 @@ The following definition creates a task that runs on Monday, Wednesday and Frida
 ```json
 {
     "Name":"Example Scheduled Task",
-    "Script":"C:\\Temp\\OZOTaskScheduler-ScheduledTask-Example.ps1",
+    "Script":"C:\\Program Files\\Example\\Scripts\\OZOTaskScheduler-ScheduledTask-Example.ps1",
     "Parameters":"",
-    "Directory":"C:\\Temp",
+    "Directory":"C:\\Program Files\\Example\\Scripts",
     "Disabled":true,
     "Settings":{
         "AllowDemandStart":true,
@@ -77,9 +77,9 @@ The following definition creates a task that runs when a user logs on. It's also
 ```json
 {
     "Name":"Example AtLogon Task",
-    "Script":"C:\\Temp\\OZOTaskScheduler-AtLogonTask-Example.ps1",
+    "Script":"C:\\Program Files\\Example\\Scripts\\OZOTaskScheduler-AtLogonTask-Example.ps1",
     "Parameters":"",
-    "Directory":"C:\\Temp",
+    "Directory":"C:\\Program Files\\Example\\Scripts",
     "Disabled":true,
     "Settings":{
         "AllowDemandStart":true,
@@ -132,13 +132,33 @@ The keys whose allowed values are `true` and `false` also accept the strings `"t
 
 At least one of `Scheduled`, `Once`, `AtReboot` and `AtLogon` must be `true`.
 
-- `Scheduled`, `Once` and `AtReboot` can be combined. Tasks with any of these triggers run as the SYSTEM account.
+- `Scheduled`, `Once` and `AtReboot` can be combined. Tasks with any of these triggers run as the SYSTEM account; see [Securing the files a task uses](#securing-the-files-a-task-uses).
 - `AtLogon` is used only when `Scheduled`, `Once` and `AtReboot` are all `false`. When it's combined with any of them, the logon trigger isn't created, the other triggers are, and a warning is logged.
 - A task with only an `AtLogon` trigger runs as the user who logs on. It's registered with the built-in Users group as its principal (the well-known SID `S-1-5-32-545`, so it works in every Windows language) and the `Limited` run level, so when a member of Users logs on, the task runs in that user's session, as that user, without elevated privileges. By default every account that can log on, administrators included, is a member of Users. In Task Scheduler the task shows the Users group as the account and "Run only when user is logged on".
 - Task Scheduler counts a task's running instances per task, not per user. So that each user who logs on gets their own run, even while the task is still running for another user, the module sets [`MultipleInstances`](#settings) to `Parallel` for a task with only an `AtLogon` trigger, unless `Settings` sets it. If you set `MultipleInstances` to `IgnoreNew` for such a task, a user who logs on while another user's run is still going gets no run, and Task Scheduler logs event 322.
 - A task with only an `AtLogon` trigger that was created by an earlier version of the module runs as the account that created it, and only while that account is logged on. `Set-OZOScheduledTask` replaces it with a task registered for the Users group.
 
 Every task is created with Task Scheduler's "Run task as soon as possible after a scheduled start is missed" setting (`StartWhenAvailable`) turned on.
+
+## Securing the files a task uses
+
+A task with a `Scheduled`, `Once` or `AtReboot` trigger runs as the SYSTEM account, so anyone who can change the files it uses can run their own code as SYSTEM. A task with only an `AtLogon` trigger runs in the session of every user who logs on, administrators included, so the same applies to it.
+
+Make sure that only Administrators, SYSTEM and TrustedInstaller can change:
+
+- the `Script`, and every folder above it
+- the `Directory`
+- the JSON definition file, including a file written by `Export-OZOScheduledTask`
+
+By default, standard users can't change a new folder under `C:\Program Files`, such as `C:\Program Files\Example\Scripts` in the examples (use your organisation's name in place of `Example`). They can create files in folders under `C:\ProgramData` and `C:\Temp`, so don't keep task files there.
+
+`Export-OZOScheduledTask` overwrites an existing `OutFile` in place, so the file keeps the permissions it already has. Check them before you export over an existing file.
+
+`.ps1` scripts run with `-ExecutionPolicy RemoteSigned`. That overrides a stricter execution policy set on the computer or for the user, such as `AllSigned`, but an execution policy set by Group Policy still applies.
+
+`Set-OZOScheduledTask` and `Remove-OZOScheduledTask` find a task by name in any Task Scheduler folder, including Windows' own folders under `\Microsoft\Windows\`. Check the name before you replace or remove a task.
+
+This section is guidance for your own deployment; how you secure these files is up to you.
 
 ## Settings
 
@@ -223,11 +243,11 @@ When `Once` is `true` and `OnceDateTime` is in the past, but the definition also
 To pass a definition with `-JsonString`, convert it to a single line. [Convert-OZOJsonFileToString](https://github.com/onezeroone-dev/OZOStrings-PowerShell-Module/blob/main/Documentation/Convert-OZOJsonFileToString.md), from the OZOStrings module, does this for a file:
 
 ```powershell
-Convert-OZOJsonFileToString -Path "C:\Temp\OZOTaskScheduler-ScheduledTask-Example.json"
+Convert-OZOJsonFileToString -Path "C:\Program Files\Example\Scripts\OZOTaskScheduler-ScheduledTask-Example.json"
 ```
 
 ```Output
-{"Name":"Example Scheduled Task","Script":"C:\\Temp\\OZOTaskScheduler-ScheduledTask-Example.ps1","Parameters":"","Directory":"C:\\Temp","Disabled":true,"Settings":{"AllowDemandStart":true,"AllowHardTerminate":true,"AllowStartOnRemoteAppSession":true,"Compatibility":"Win8","DeleteExpiredTaskAfter":"PT0S","DisallowStartIfOnBatteries":false,"DontStopIfGoingOnBatteries":true,"ExecutionTimeLimit":"PT0S","Hidden":false,"IdleSettings":{"StopOnIdleEnd":false,"RestartOnIdle":false},"MultipleInstances":"IgnoreNew","Priority":"Normal","RunOnlyIfNetworkAvailable":false,"WakeToRun":false},"AtLogon":false,"AtReboot":true,"Once":true,"OnceDateTime":{"DateTime":"2099-12-31T09:00:00","RandomDelay":0},"Scheduled":true,"Schedules":[{"WeekDay":"Monday","StartTime":"8:00 AM","RandomDelay":0},{"WeekDay":"Wednesday","StartTime":"8:00 AM","RandomDelay":0},{"WeekDay":"Friday","StartTime":"8:00 AM","RandomDelay":0}]}
+{"Name":"Example Scheduled Task","Script":"C:\\Program Files\\Example\\Scripts\\OZOTaskScheduler-ScheduledTask-Example.ps1","Parameters":"","Directory":"C:\\Program Files\\Example\\Scripts","Disabled":true,"Settings":{"AllowDemandStart":true,"AllowHardTerminate":true,"AllowStartOnRemoteAppSession":true,"Compatibility":"Win8","DeleteExpiredTaskAfter":"PT0S","DisallowStartIfOnBatteries":false,"DontStopIfGoingOnBatteries":true,"ExecutionTimeLimit":"PT0S","Hidden":false,"IdleSettings":{"StopOnIdleEnd":false,"RestartOnIdle":false},"MultipleInstances":"IgnoreNew","Priority":"Normal","RunOnlyIfNetworkAvailable":false,"WakeToRun":false},"AtLogon":false,"AtReboot":true,"Once":true,"OnceDateTime":{"DateTime":"2099-12-31T09:00:00","RandomDelay":0},"Scheduled":true,"Schedules":[{"WeekDay":"Monday","StartTime":"8:00 AM","RandomDelay":0},{"WeekDay":"Wednesday","StartTime":"8:00 AM","RandomDelay":0},{"WeekDay":"Friday","StartTime":"8:00 AM","RandomDelay":0}]}
 ```
 
 Enclose the result in single quotation marks (`'`) when you pass it as the value of `-JsonString`.

@@ -35,10 +35,10 @@ Version 1.1.1 requires OZOLogger 1.2.1 or later, which is signed with a newer co
 
 ## Getting started
 
-Save the example definition [OZOTaskScheduler-ScheduledTask-Example.json](Documentation/OZOTaskScheduler-ScheduledTask-Example.json) and the script it runs, [OZOTaskScheduler-ScheduledTask-Example.ps1](Documentation/OZOTaskScheduler-ScheduledTask-Example.ps1), to `C:\Temp`, then create the task:
+Save the example definition [OZOTaskScheduler-ScheduledTask-Example.json](Documentation/OZOTaskScheduler-ScheduledTask-Example.json) and the script it runs, [OZOTaskScheduler-ScheduledTask-Example.ps1](Documentation/OZOTaskScheduler-ScheduledTask-Example.ps1), to `C:\Program Files\Example\Scripts`, then create the task. Create the folder in an elevated session, using your organisation's name in place of `Example`; only administrators should be able to change it (see [Security](#security)).
 
 ```powershell
-New-OZOScheduledTask -JsonFile "C:\Temp\OZOTaskScheduler-ScheduledTask-Example.json"
+New-OZOScheduledTask -JsonFile "C:\Program Files\Example\Scripts\OZOTaskScheduler-ScheduledTask-Example.json"
 ```
 
 The example definition creates the task disabled. To turn it on, run `Enable-OZOScheduledTask -TaskName "Example Scheduled Task"`.
@@ -72,12 +72,14 @@ The example definition creates the task disabled. To turn it on, run `Enable-OZO
 
 The functions write errors and warnings through [OZOLogger](https://github.com/onezeroone-dev/OZOLogger-PowerShell-Module). When the One Zero One event provider is available, messages go there; otherwise they're written to the *Microsoft-Windows-PowerShell* provider as *Information* events with event ID 4100.
 
+Log messages can include task names, script and export file paths, schedule times and error text from Task Scheduler; they don't include a task's parameters or the account it runs as. Paths often contain user names, such as `C:\Users\<name>\...`, so these events can contain personal data. They can be read by anyone who can read the event log; see [What not to log](https://github.com/onezeroone-dev/OZOLogger-PowerShell-Module/blob/main/README.md#what-not-to-log) in the OZOLogger documentation for who that is, and check that your organisation's retention and privacy rules cover them.
+
 In a user-interactive session (when `[Environment]::UserInteractive` is true, as in a console window), OZOLogger also writes each error with `Write-Error` and each warning with `Write-Warning`. They come from OZOLogger rather than from the OZOTaskScheduler function, so `-ErrorAction`, `-ErrorVariable` and `try`/`catch` on the function don't act on them; redirection such as `2>$null` does hide them. If `$ErrorActionPreference` is set to `Stop` in the global scope, an OZOLogger error stops the function at that point.
 
 To see why a function made no change or failed, use the `Verbose` common parameter. Every function writes a verbose message when it makes no change (for example, because the task doesn't exist, already exists, exists in more than one folder or failed validation) and when Task Scheduler reports a failure. The functions that change a task also write one when they succeed:
 
 ```powershell
-New-OZOScheduledTask -JsonFile "C:\Temp\OZOTaskScheduler-ScheduledTask-Example.json" -Verbose
+New-OZOScheduledTask -JsonFile "C:\Program Files\Example\Scripts\OZOTaskScheduler-ScheduledTask-Example.json" -Verbose
 ```
 
 ## Running the tests
@@ -130,16 +132,18 @@ This module is free software, released under the [GNU General Public License, ve
 
 ## Trademarks
 
-Microsoft, Windows and PowerShell are trademarks of the Microsoft group of companies. Claude and Claude Code are trademarks of Anthropic. This project isn't affiliated with, sponsored by or endorsed by either organisation; their names are used only to identify the software that the module works with or was built with.
+Microsoft, Windows and PowerShell are trademarks of the Microsoft group of companies. GitHub and GitHub Copilot are trademarks of GitHub, Inc. Claude and Claude Code are trademarks of Anthropic. This project isn't affiliated with, sponsored by or endorsed by any of these organisations; their names are used only to identify the software that the module works with or was built with.
 
 ## Security
 
 To report a security problem, see [SECURITY.md](SECURITY.md).
 
+Most tasks run as the SYSTEM account, and a task with only an `AtLogon` trigger runs as every user who logs on. Make sure that only Administrators, SYSTEM and TrustedInstaller can change the task's script, the folders above it, its working directory and its JSON definition file, including an exported one. `Set-OZOScheduledTask` and `Remove-OZOScheduledTask` match a task name in any Task Scheduler folder, including `\Microsoft\Windows\`. For details, see [Securing the files a task uses](Documentation/about_OZOTaskDefinition.md#securing-the-files-a-task-uses).
+
 ## Acknowledgements
 
 Special thanks to my employer, [Sonic Healthcare USA](https://sonichealthcareusa.com), who supports the growth of my PowerShell skillset and enables me to contribute portions of my work product to the PowerShell community. Thanks also to GitHub Copilot (Claude Sonnet 5), which assisted with this module by pairing on design reviews, the `Once`/`Settings` feature work, `GetExistingTask()`, and the integration test suite.
 
-The maintainer wrote versions 1.0.0 and 1.0.1.
+The maintainer wrote versions 1.0.0 and 1.0.1, with GitHub Copilot's help as described above.
 
-Version 1.1.0 of this module, including its code changes, tests and documentation, was developed with Claude (Anthropic) through Claude Code, working as a consultant alongside the agents Pshelly (PowerShell code and tests) and Commela (comments and documentation). Version 1.1.1 was developed the same way, with Pshelly, Commela and Lawra (licensing review). The consultant and the agents are Claude, run with different instructions. The maintainer directed and reviewed all of this work and remains responsible for it.
+Version 1.1.0 of this module, including its code changes, tests and documentation, was developed with Claude (Anthropic) through Claude Code, working as a consultant alongside the agents Pshelly (PowerShell code and tests) and Commela (comments and documentation). Version 1.1.1 was developed the same way, with Pshelly, Commela, Lawra (licensing and privacy review) and PaulBlart (security review). The consultant and the agents are Claude, run with different instructions. The maintainer directed and reviewed all of this work and remains responsible for it.

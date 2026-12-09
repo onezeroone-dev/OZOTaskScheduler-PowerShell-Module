@@ -1216,8 +1216,8 @@ Function Export-OZOScheduledTask {
         .PARAMETER Confirm
         Prompts you for confirmation before running the function.
         .EXAMPLE
-        Export-OZOScheduledTask -TaskName "Example Scheduled Task" -OutFile "C:\Temp\Example-Scheduled-Task.json"
-        This command writes the definition of the task named Example Scheduled Task to C:\Temp\Example-Scheduled-Task.json.
+        Export-OZOScheduledTask -TaskName "Example Scheduled Task" -OutFile "C:\Program Files\Example\Scripts\Example-Scheduled-Task.json"
+        This command writes the definition of the task named Example Scheduled Task to C:\Program Files\Example\Scripts\Example-Scheduled-Task.json.
         .INPUTS
         None
         .OUTPUTS
@@ -1338,10 +1338,10 @@ Function New-OZOScheduledTask {
         .PARAMETER Confirm
         Prompts you for confirmation before running the function.
         .EXAMPLE
-        New-OZOScheduledTask -JsonFile "C:\Temp\OZOTaskScheduler-ScheduledTask-Example.json"
-        This command creates the task defined in C:\Temp\OZOTaskScheduler-ScheduledTask-Example.json.
+        New-OZOScheduledTask -JsonFile "C:\Program Files\Example\Scripts\OZOTaskScheduler-ScheduledTask-Example.json"
+        This command creates the task defined in C:\Program Files\Example\Scripts\OZOTaskScheduler-ScheduledTask-Example.json.
         .EXAMPLE
-        New-OZOScheduledTask -JsonString '{"Name":"Example Scheduled Task","Script":"C:\\Temp\\OZOTaskScheduler-ScheduledTask-Example.ps1","Parameters":"","Directory":"C:\\Temp","Disabled":true,"Settings":{"AllowDemandStart":true,"AllowHardTerminate":true,"AllowStartOnRemoteAppSession":true,"Compatibility":"Win8","DeleteExpiredTaskAfter":"PT0S","DisallowStartIfOnBatteries":false,"DontStopIfGoingOnBatteries":true,"ExecutionTimeLimit":"PT0S","Hidden":false,"IdleSettings":{"StopOnIdleEnd":false,"RestartOnIdle":false},"MultipleInstances":"IgnoreNew","Priority":"Normal","RunOnlyIfNetworkAvailable":false,"WakeToRun":false},"AtLogon":false,"AtReboot":true,"Once":true,"OnceDateTime":{"DateTime":"2099-12-31T09:00:00","RandomDelay":0},"Scheduled":true,"Schedules":[{"WeekDay":"Monday","StartTime":"8:00 AM","RandomDelay":0},{"WeekDay":"Wednesday","StartTime":"8:00 AM","RandomDelay":0},{"WeekDay":"Friday","StartTime":"8:00 AM","RandomDelay":0}]}'
+        New-OZOScheduledTask -JsonString '{"Name":"Example Scheduled Task","Script":"C:\\Program Files\\Example\\Scripts\\OZOTaskScheduler-ScheduledTask-Example.ps1","Parameters":"","Directory":"C:\\Program Files\\Example\\Scripts","Disabled":true,"Settings":{"AllowDemandStart":true,"AllowHardTerminate":true,"AllowStartOnRemoteAppSession":true,"Compatibility":"Win8","DeleteExpiredTaskAfter":"PT0S","DisallowStartIfOnBatteries":false,"DontStopIfGoingOnBatteries":true,"ExecutionTimeLimit":"PT0S","Hidden":false,"IdleSettings":{"StopOnIdleEnd":false,"RestartOnIdle":false},"MultipleInstances":"IgnoreNew","Priority":"Normal","RunOnlyIfNetworkAvailable":false,"WakeToRun":false},"AtLogon":false,"AtReboot":true,"Once":true,"OnceDateTime":{"DateTime":"2099-12-31T09:00:00","RandomDelay":0},"Scheduled":true,"Schedules":[{"WeekDay":"Monday","StartTime":"8:00 AM","RandomDelay":0},{"WeekDay":"Wednesday","StartTime":"8:00 AM","RandomDelay":0},{"WeekDay":"Friday","StartTime":"8:00 AM","RandomDelay":0}]}'
         This command creates the task defined in a compressed JSON string.
         .INPUTS
         None
@@ -1352,7 +1352,7 @@ Function New-OZOScheduledTask {
         .LINK
         https://github.com/onezeroone-dev/OZOTaskScheduler-PowerShell-Module/blob/main/Documentation/New-OZOScheduledTask.md
         .NOTES
-        This function requires Administrator privileges. The task name in the definition is matched literally. If a task with that name already exists in any Task Scheduler folder, the function makes no change. New tasks are created in the root folder. Errors and warnings are written through OZOLogger; use -Verbose to see why the function made no change or failed. Tasks with Scheduled, Once or AtReboot triggers run as SYSTEM. A task with only an AtLogon trigger is registered for the built-in Users group (S-1-5-32-545), so it runs as whichever user logs on, without elevated privileges. Unless Settings sets MultipleInstances, such a task uses Parallel, so each user who logs on gets a run, even while another user's run is still going.
+        This function requires Administrator privileges. The task name in the definition is matched literally. If a task with that name already exists in any Task Scheduler folder, the function makes no change. New tasks are created in the root folder. Only administrators should be able to change the script, its folders and the definition file; see about_OZOTaskDefinition. Errors and warnings are written through OZOLogger; use -Verbose to see why the function made no change or failed. Tasks with Scheduled, Once or AtReboot triggers run as SYSTEM. A task with only an AtLogon trigger is registered for the built-in Users group (S-1-5-32-545), so it runs as whichever user logs on, without elevated privileges. Unless Settings sets MultipleInstances, such a task uses Parallel, so each user who logs on gets a run, even while another user's run is still going.
     #>
 
     # Parameters
@@ -1461,10 +1461,10 @@ Function Set-OZOScheduledTask {
         .PARAMETER Confirm
         Prompts you for confirmation before running the function.
         .EXAMPLE
-        Set-OZOScheduledTask -JsonFile "C:\Temp\OZOTaskScheduler-ScheduledTask-Example.json"
-        This command replaces the task named in C:\Temp\OZOTaskScheduler-ScheduledTask-Example.json with the definition in that file.
+        Set-OZOScheduledTask -JsonFile "C:\Program Files\Example\Scripts\OZOTaskScheduler-ScheduledTask-Example.json"
+        This command replaces the task named in C:\Program Files\Example\Scripts\OZOTaskScheduler-ScheduledTask-Example.json with the definition in that file.
         .EXAMPLE
-        Set-OZOScheduledTask -JsonString '{"Name":"Example Scheduled Task","Script":"C:\\Temp\\OZOTaskScheduler-ScheduledTask-Example.ps1","Parameters":"","Directory":"C:\\Temp","Disabled":true,"Settings":{"AllowDemandStart":true,"AllowHardTerminate":true,"AllowStartOnRemoteAppSession":true,"Compatibility":"Win8","DeleteExpiredTaskAfter":"PT0S","DisallowStartIfOnBatteries":false,"DontStopIfGoingOnBatteries":true,"ExecutionTimeLimit":"PT0S","Hidden":false,"IdleSettings":{"StopOnIdleEnd":false,"RestartOnIdle":false},"MultipleInstances":"IgnoreNew","Priority":"Normal","RunOnlyIfNetworkAvailable":false,"WakeToRun":false},"AtLogon":false,"AtReboot":true,"Once":true,"OnceDateTime":{"DateTime":"2099-12-31T09:00:00","RandomDelay":0},"Scheduled":true,"Schedules":[{"WeekDay":"Monday","StartTime":"8:00 AM","RandomDelay":0},{"WeekDay":"Wednesday","StartTime":"8:00 AM","RandomDelay":0},{"WeekDay":"Friday","StartTime":"8:00 AM","RandomDelay":0}]}'
+        Set-OZOScheduledTask -JsonString '{"Name":"Example Scheduled Task","Script":"C:\\Program Files\\Example\\Scripts\\OZOTaskScheduler-ScheduledTask-Example.ps1","Parameters":"","Directory":"C:\\Program Files\\Example\\Scripts","Disabled":true,"Settings":{"AllowDemandStart":true,"AllowHardTerminate":true,"AllowStartOnRemoteAppSession":true,"Compatibility":"Win8","DeleteExpiredTaskAfter":"PT0S","DisallowStartIfOnBatteries":false,"DontStopIfGoingOnBatteries":true,"ExecutionTimeLimit":"PT0S","Hidden":false,"IdleSettings":{"StopOnIdleEnd":false,"RestartOnIdle":false},"MultipleInstances":"IgnoreNew","Priority":"Normal","RunOnlyIfNetworkAvailable":false,"WakeToRun":false},"AtLogon":false,"AtReboot":true,"Once":true,"OnceDateTime":{"DateTime":"2099-12-31T09:00:00","RandomDelay":0},"Scheduled":true,"Schedules":[{"WeekDay":"Monday","StartTime":"8:00 AM","RandomDelay":0},{"WeekDay":"Wednesday","StartTime":"8:00 AM","RandomDelay":0},{"WeekDay":"Friday","StartTime":"8:00 AM","RandomDelay":0}]}'
         This command replaces the task named in a compressed JSON string with the definition in that string.
         .INPUTS
         None
@@ -1475,7 +1475,7 @@ Function Set-OZOScheduledTask {
         .LINK
         https://github.com/onezeroone-dev/OZOTaskScheduler-PowerShell-Module/blob/main/Documentation/Set-OZOScheduledTask.md
         .NOTES
-        This function requires Administrator privileges. The task name in the definition is matched literally, and the task can be in any Task Scheduler folder. If tasks with that name exist in more than one folder, the function logs an error and makes no change. Errors and warnings are written through OZOLogger; use -Verbose to see why the function made no change or failed. Tasks with Scheduled, Once or AtReboot triggers run as SYSTEM. A task with only an AtLogon trigger is registered for the built-in Users group (S-1-5-32-545), so it runs as whichever user logs on, without elevated privileges. Unless Settings sets MultipleInstances, such a task uses Parallel, so each user who logs on gets a run, even while another user's run is still going. An AtLogon task created by an earlier version of the module runs as the account that created it until this function replaces it.
+        This function requires Administrator privileges. The task name in the definition is matched literally, and the task can be in any Task Scheduler folder, including \Microsoft\Windows\. Only administrators should be able to change the script, its folders and the definition file; see about_OZOTaskDefinition. If tasks with that name exist in more than one folder, the function logs an error and makes no change. Errors and warnings are written through OZOLogger; use -Verbose to see why the function made no change or failed. Tasks with Scheduled, Once or AtReboot triggers run as SYSTEM. A task with only an AtLogon trigger is registered for the built-in Users group (S-1-5-32-545), so it runs as whichever user logs on, without elevated privileges. Unless Settings sets MultipleInstances, such a task uses Parallel, so each user who logs on gets a run, even while another user's run is still going. An AtLogon task created by an earlier version of the module runs as the account that created it until this function replaces it.
     #>
 
     # Parameters

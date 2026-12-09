@@ -39,7 +39,7 @@ The task is matched by the `Name` key in the definition. The definition must pas
 ### Example 1: Update a task from a JSON file
 
 ```powershell
-Set-OZOScheduledTask -JsonFile "C:\Temp\OZOTaskScheduler-ScheduledTask-Example.json"
+Set-OZOScheduledTask -JsonFile "C:\Program Files\Example\Scripts\OZOTaskScheduler-ScheduledTask-Example.json"
 ```
 
 This command replaces the task named in the file with the definition in that file.
@@ -47,7 +47,7 @@ This command replaces the task named in the file with the definition in that fil
 ### Example 2: Update a task from a compressed JSON string
 
 ```powershell
-Set-OZOScheduledTask -JsonString '{"Name":"Example Scheduled Task","Script":"C:\\Temp\\OZOTaskScheduler-ScheduledTask-Example.ps1","Parameters":"","Directory":"C:\\Temp","Disabled":true,"Settings":{"AllowDemandStart":true,"AllowHardTerminate":true,"AllowStartOnRemoteAppSession":true,"Compatibility":"Win8","DeleteExpiredTaskAfter":"PT0S","DisallowStartIfOnBatteries":false,"DontStopIfGoingOnBatteries":true,"ExecutionTimeLimit":"PT0S","Hidden":false,"IdleSettings":{"StopOnIdleEnd":false,"RestartOnIdle":false},"MultipleInstances":"IgnoreNew","Priority":"Normal","RunOnlyIfNetworkAvailable":false,"WakeToRun":false},"AtLogon":false,"AtReboot":true,"Once":true,"OnceDateTime":{"DateTime":"2099-12-31T09:00:00","RandomDelay":0},"Scheduled":true,"Schedules":[{"WeekDay":"Monday","StartTime":"8:00 AM","RandomDelay":0},{"WeekDay":"Wednesday","StartTime":"8:00 AM","RandomDelay":0},{"WeekDay":"Friday","StartTime":"8:00 AM","RandomDelay":0}]}'
+Set-OZOScheduledTask -JsonString '{"Name":"Example Scheduled Task","Script":"C:\\Program Files\\Example\\Scripts\\OZOTaskScheduler-ScheduledTask-Example.ps1","Parameters":"","Directory":"C:\\Program Files\\Example\\Scripts","Disabled":true,"Settings":{"AllowDemandStart":true,"AllowHardTerminate":true,"AllowStartOnRemoteAppSession":true,"Compatibility":"Win8","DeleteExpiredTaskAfter":"PT0S","DisallowStartIfOnBatteries":false,"DontStopIfGoingOnBatteries":true,"ExecutionTimeLimit":"PT0S","Hidden":false,"IdleSettings":{"StopOnIdleEnd":false,"RestartOnIdle":false},"MultipleInstances":"IgnoreNew","Priority":"Normal","RunOnlyIfNetworkAvailable":false,"WakeToRun":false},"AtLogon":false,"AtReboot":true,"Once":true,"OnceDateTime":{"DateTime":"2099-12-31T09:00:00","RandomDelay":0},"Scheduled":true,"Schedules":[{"WeekDay":"Monday","StartTime":"8:00 AM","RandomDelay":0},{"WeekDay":"Wednesday","StartTime":"8:00 AM","RandomDelay":0},{"WeekDay":"Friday","StartTime":"8:00 AM","RandomDelay":0}]}'
 ```
 
 This command replaces the task named in the string with the definition in that string.
@@ -55,7 +55,7 @@ This command replaces the task named in the string with the definition in that s
 ### Example 3: Update a task and confirm the result
 
 ```powershell
-$Task = Set-OZOScheduledTask -JsonFile "C:\Temp\OZOTaskScheduler-ScheduledTask-Example.json" -PassThru
+$Task = Set-OZOScheduledTask -JsonFile "C:\Program Files\Example\Scripts\OZOTaskScheduler-ScheduledTask-Example.json" -PassThru
 $Task.Name
 ```
 
@@ -222,9 +222,9 @@ When you use the `PassThru` parameter, this function returns an [OZOTask](OZOTas
 
 - This function requires Administrator privileges. The module itself can be imported only in an elevated session.
 - Errors and warnings are written through OZOLogger. In a user-interactive session, such as a console window, OZOLogger also writes them as PowerShell errors and warnings, but `-ErrorAction`, `-ErrorVariable` and `try`/`catch` on this function don't act on them. To see why the function made no change or failed, use the `Verbose` common parameter: the function writes a verbose message that says what it did, or why it made no change or failed. See [Logging](../README.md#logging).
-- The task name in the definition is matched literally, and the task can be in any Task Scheduler folder. If tasks with that name exist in more than one folder, the function logs an error and makes no change.
-- The task runs `.ps1` scripts as `powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy RemoteSigned -File "<Script>" <Parameters>`, and all other files as `cmd.exe /Q /C "<Script>" <Parameters>`.
-- Tasks with `Scheduled`, `Once` or `AtReboot` triggers always run as the SYSTEM account; there is currently no JSON option to choose a different account. To run a task as a different user, create it with this module first, then change its principal in Task Scheduler or with `Set-ScheduledTask`.
+- The task name in the definition is matched literally, and the task can be in any Task Scheduler folder, including Windows' own folders under `\Microsoft\Windows\`. If tasks with that name exist in more than one folder, the function logs an error and makes no change.
+- The task runs `.ps1` scripts as `powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy RemoteSigned -File "<Script>" <Parameters>`, and all other files as `cmd.exe /Q /C "<Script>" <Parameters>`. `-ExecutionPolicy RemoteSigned` overrides a stricter execution policy set on the computer or for the user, but an execution policy set by Group Policy still applies.
+- Tasks with `Scheduled`, `Once` or `AtReboot` triggers always run as the SYSTEM account; there is currently no JSON option to choose a different account. Only administrators should be able to change the script, its folders and the definition file; see [Securing the files a task uses](about_OZOTaskDefinition.md#securing-the-files-a-task-uses). To run a task as a different user, create it with this module first, then change its principal in Task Scheduler or with `Set-ScheduledTask`.
 - A task with only an `AtLogon` trigger is registered for the built-in Users group, so it runs as whichever user logs on, without elevated privileges. Unless `Settings` sets `MultipleInstances`, such a task uses `Parallel`, so each user who logs on gets a run, even while another user's run is still going. An `AtLogon` task created by an earlier version of the module runs as the account that created it until this function replaces it. See [Triggers](about_OZOTaskDefinition.md#triggers).
 - A definition whose `OnceDateTime` has passed, such as one exported after the one-time trigger ran, can still be used when it also has a weekly or startup trigger: the one-time trigger is skipped with a warning. See [OnceDateTime](about_OZOTaskDefinition.md#oncedatetime).
 

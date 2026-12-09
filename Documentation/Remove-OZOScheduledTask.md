@@ -149,7 +149,7 @@ This function returns no output.
 
 - This function requires Administrator privileges. The module itself can be imported only in an elevated session.
 - Errors and warnings are written through OZOLogger. In a user-interactive session, such as a console window, OZOLogger also writes them as PowerShell errors and warnings, but `-ErrorAction`, `-ErrorVariable` and `try`/`catch` on this function don't act on them. To see why the function made no change or failed, use the `Verbose` common parameter: the function writes a verbose message that says what it did, or why it made no change or failed. See [Logging](../README.md#logging).
-- The task name is matched literally; wildcard characters aren't supported. The task can be in any Task Scheduler folder. If tasks with that name exist in more than one folder, the function logs an error and makes no change.
+- The task name is matched literally; wildcard characters aren't supported. The task can be in any Task Scheduler folder, including Windows' own folders under `\Microsoft\Windows\`, so check the name before you remove a task. If tasks with that name exist in more than one folder, the function logs an error and makes no change.
 - The function has a `ConfirmImpact` of `High`, so it prompts unless `-Confirm:$false` is used or `$ConfirmPreference` is set to `None`.
 
 ## Related Links

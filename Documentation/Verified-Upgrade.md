@@ -1,9 +1,10 @@
 # Verified upgrade across the code-signing certificate change
 
 One Zero One's PowerShell modules (OZO, OZOAD, OZOFiles, OZOLogger,
-OZORegistry, OZOStrings and OZOTaskScheduler) are signed with Andy Lievertz's (One Zero One)
-code-signing certificates. Newer versions are signed with a new certificate
-(Sectigo) than older ones (SSL.com). Because the signer changed,
+OZORegistry, OZOStrings and OZOTaskScheduler) are signed with Andy
+Lievertz's (One Zero One) code-signing certificates. Newer versions are signed with a new certificate
+(Sectigo) than older ones (SSL.com); OZOTaskScheduler has only ever been
+signed with the Sectigo certificate. Because the signer changed,
 `Install-Module` and `Update-Module` won't install a newer version over an
 older one: the error says the Authenticode issuer of the new version
 doesn't match the installed one (for OZOLogger 1.2.0, that it "is not
@@ -17,9 +18,10 @@ the files it checked.
 ## Before you upgrade OZOTaskScheduler
 
 OZOTaskScheduler 1.1.1 requires OZOLogger 1.2.1 or later. Every version of
-OZOTaskScheduler is signed with the Sectigo certificate, but OZOLogger
-1.1.0 and earlier were signed with the SSL.com one, so the certificate
-change reaches OZOTaskScheduler through OZOLogger: where an older OZOLogger
+OZOTaskScheduler is signed with the Sectigo certificate, except that the
+version 1.1.0 manifest was published unsigned (see "What the check
+trusts"). OZOLogger 1.1.0 and earlier were signed with the SSL.com one,
+so the certificate change reaches OZOTaskScheduler through OZOLogger: where an older OZOLogger
 is installed, `Install-Module` and `Update-Module` can fail on the
 dependency.
 
@@ -82,6 +84,8 @@ provider.
 
 Paste this whole block. It defines the check, the list of module folders to
 check, and what the check trusts.
+
+The code on this page may be copied, changed and reused without restriction.
 
 ```powershell
 Function Test-OZOModuleFile {

@@ -1,8 +1,8 @@
 {
     "Name":"Example AtLogon Task",
-    "Script":"C:\\Temp\\OZOTaskScheduler-AtLogonTask-Example.ps1",
+    "Script":"C:\\Program Files\\Example\\Scripts\\OZOTaskScheduler-AtLogonTask-Example.ps1",
     "Parameters":"",
-    "Directory":"C:\\Temp",
+    "Directory":"C:\\Program Files\\Example\\Scripts",
     "Disabled":true,
     "Settings":{
         "AllowDemandStart":true,
