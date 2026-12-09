@@ -643,6 +643,9 @@ Describe "Regression tests" {
         It "-ErrorAction SilentlyContinue contains the error for a drive that doesn't exist" {
             { Export-OZOScheduledTask -TaskName "Example" -OutFile ($script:MissingDrive + ":\Export.json") -ErrorAction SilentlyContinue } | Should -Not -Throw
         }
+        It "still lets -ErrorAction Stop and try/catch catch the error for a drive that doesn't exist" {
+            { Export-OZOScheduledTask -TaskName "Example" -OutFile ($script:MissingDrive + ":\Export.json") -ErrorAction Stop } | Should -Throw "*$($script:MissingDrive)*"
+        }
         It "writes one error, the failure verbose message and an OZOLogger error for a drive that doesn't exist" {
             $Verbose = Export-OZOScheduledTask -TaskName "Example" -OutFile ($script:MissingDrive + ":\Export.json") -Verbose -ErrorAction SilentlyContinue -ErrorVariable WriteErrors 4>&1 | Where-Object { $_ -is [System.Management.Automation.VerboseRecord] }
             @($WriteErrors).Count | Should -Be 1

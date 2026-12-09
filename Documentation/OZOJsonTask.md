@@ -38,6 +38,8 @@ class OZOJsonTask
 | Name | Description |
 |------|-------------|
 | `ConvertToBoolean(Object, String)` | (Hidden) Converts a JSON value to a Boolean. JSON Booleans, numbers and null convert as usual; the strings "true" and "false" in any case become the matching Boolean; any other non-empty string becomes True and an empty string False, with a warning that names the key given as the second argument. |
+| `ConvertToScheduleArray(Object)` | (Hidden) Returns the `Schedules` value as an array: a list unchanged, a single schedule object as a list of one, the `{"value":[...],"Count":1}` form that version 1.0.x of `Export-OZOScheduledTask` wrote in Windows PowerShell 5.1 as the schedules it holds, and null as an empty array. |
+| `ReadUtf8JsonFile(String)` | (Hidden) Returns the file's text decoded as UTF-8 when the file has no byte order mark, holds non-ASCII bytes and is valid UTF-8; otherwise returns null, and `ValidateConfiguration()` reads the file with `Get-Content`, as earlier versions did. |
 | `ValidateConfiguration(Object, Object)` | (Hidden) Reads the JSON from the file path or string into `Json`. Returns True if exactly one was provided and it could be read. |
 
 ## Related Links

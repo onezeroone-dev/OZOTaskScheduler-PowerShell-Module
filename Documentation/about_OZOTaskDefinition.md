@@ -10,6 +10,8 @@ Describes the JSON task definition that `New-OZOScheduledTask` and `Set-OZOSched
 
 An OZOTaskScheduler task is defined as a JSON object. The object names the task and the script it runs, sets its triggers, and holds its Task Scheduler settings. Pass the definition to `New-OZOScheduledTask` or `Set-OZOScheduledTask` as a file (`-JsonFile`) or as a compressed JSON string (`-JsonString`).
 
+A definition file can be UTF-8, with or without a byte order mark, or UTF-16 with a byte order mark, in both PowerShell 7 and Windows PowerShell 5.1. A file that isn't valid UTF-8 and has no byte order mark is read as `Get-Content` reads it in the running edition: in the ANSI code page in Windows PowerShell 5.1, and as UTF-8 in PowerShell 7.
+
 Before a task is registered, the definition is validated. If validation fails, the reason is logged through OZOLogger and no task is created or changed; with `-Verbose`, the function also says that validation failed. See [Logging](../README.md#logging).
 
 ## Example definitions
@@ -190,9 +192,13 @@ The "If the key is omitted" values are the defaults of `New-ScheduledTaskSetting
 |-----|-------------|
 | `WeekDay` | The day of the week: `Sunday`, `Monday`, `Tuesday`, `Wednesday`, `Thursday`, `Friday` or `Saturday`. |
 | `StartTime` | The time of day the task starts, as a value PowerShell can convert to a `DateTime`, such as `8:00 AM` or `20:00`. PowerShell converts it in the invariant culture, so use English AM and PM or the 24-hour clock. |
-| `RandomDelay` | The maximum number of seconds by which the start time is randomly delayed, from `0` to `3600`. |
+| `RandomDelay` | The maximum number of seconds by which the start time is randomly delayed, from `0` to `3600`. A value that isn't a number makes the entry invalid. If the key is omitted, the delay is `0`. |
 
 Invalid entries are skipped, as long as at least one entry is valid. If `Scheduled` is `true` and no entry is valid, validation fails.
+
+A single schedule object that isn't in a list is also accepted, and so is the `{"value":[...],"Count":1}` form that version 1.0.x of `Export-OZOScheduledTask` wrote for a single schedule in Windows PowerShell 5.1.
+
+A `StartTime` with a time zone, such as `2099-12-31T20:00:00Z`, is converted to the computer's local time, in both PowerShell 7 and Windows PowerShell 5.1.
 
 ## OnceDateTime
 
@@ -207,8 +213,8 @@ Invalid entries are skipped, as long as at least one entry is valid. If `Schedul
 
 | Key | Description |
 |-----|-------------|
-| `DateTime` | The date and time the task runs, as an ISO 8601 value. It must not be in the past, unless the definition also has a weekly or startup trigger; see below. |
-| `RandomDelay` | The maximum number of seconds by which the start time is randomly delayed, from `0` to `3600`. |
+| `DateTime` | The date and time the task runs, as an ISO 8601 value. A value without a time zone is local time; a value with one, such as `2099-12-31T09:00:00Z` or `2099-12-31T09:00:00+02:00`, is registered for that moment, in both PowerShell 7 and Windows PowerShell 5.1. It must not be in the past, unless the definition also has a weekly or startup trigger; see below. |
+| `RandomDelay` | The maximum number of seconds by which the start time is randomly delayed, from `0` to `3600`. A value that isn't a number makes the one-time trigger invalid. If the key is omitted, the delay is `0`. |
 
 When `Once` is `true` and `OnceDateTime` is in the past, but the definition also has a weekly (`Scheduled`) or startup (`AtReboot`) trigger, the one-time trigger is skipped with a warning and the other triggers are registered. A definition exported after its one-time trigger has passed can therefore still be used. When `Once` is the only such trigger, a past date fails validation.
 

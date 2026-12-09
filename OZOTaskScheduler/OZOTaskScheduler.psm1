@@ -18,11 +18,38 @@ Class OZOOnceDateTime {
     [String] $DateTime = $null
     # METHODS: Constructor method
     OZOOnceDateTime($OnceDateTime) {
-        # Set properties
-        $this.DateTime    = $OnceDateTime.DateTime
-        $this.RandomDelay = $OnceDateTime.RandomDelay
+        # Set properties; a UTC date is converted to local time, and a RandomDelay that isn't a number becomes -1 so that Validates rejects it
+        $this.DateTime    = [OZOOnceDateTime]::ConvertToLocalTime($OnceDateTime.DateTime)
+        $this.RandomDelay = [OZOOnceDateTime]::ConvertToRandomDelay($OnceDateTime.RandomDelay)
         # Call Validates to set Valid
         $this.Valid = $this.Validates()
+    }
+    # METHODS: ConvertToLocalTime static method
+    Hidden static [Object] ConvertToLocalTime([Object]$Value) {
+        # Determine if Value is a UTC DateTime; PowerShell 7's ConvertFrom-Json turns ISO 8601 strings into DateTime objects, and a UTC one converted to a string loses its Z and would be read as local time
+        If ($Value -is [DateTime] -And $Value.Kind -eq [DateTimeKind]::Utc) {
+            # Value is a UTC DateTime; return the same moment in local time
+            return $Value.ToLocalTime()
+        }
+        # Return Value unchanged
+        return $Value
+    }
+    # METHODS: ConvertToRandomDelay static method
+    Hidden static [Int32] ConvertToRandomDelay([Object]$Value) {
+        # Determine if Value is null
+        If ($null -eq $Value) {
+            # Value is null; a missing RandomDelay is 0, as in earlier versions
+            return 0
+        }
+        # Convert Value to a whole number of seconds, as assigning it to an Int32 property does
+        $Delay = $Value -As [Int32]
+        # Determine if Value couldn't be converted
+        If ($null -eq $Delay) {
+            # Value couldn't be converted; return -1, which is outside the allowed range, so that Validates rejects it instead of the constructor throwing
+            return -1
+        }
+        # Return
+        return $Delay
     }
     # METHODS: Validates method
     [Boolean] Validates() {
@@ -67,9 +94,9 @@ Class OZOSchedule {
     Hidden [System.Collections.Generic.List[String]] $Weekdays = @("Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday")
     # METHODS: Constructor method
     OZOSchedule($Schedule) {
-        # Set properties
-        $this.RandomDelay = $Schedule.RandomDelay
-        $this.StartTime   = $Schedule.StartTime
+        # Set properties; a RandomDelay that isn't a number becomes -1 so that Validates rejects it, and a UTC start time is converted to local time
+        $this.RandomDelay = [OZOOnceDateTime]::ConvertToRandomDelay($Schedule.RandomDelay)
+        $this.StartTime   = [OZOOnceDateTime]::ConvertToLocalTime($Schedule.StartTime)
         $this.WeekDay     = $Schedule.WeekDay
         # Call Validates to set Valid
         $this.Valid = $this.Validates()
@@ -852,6 +879,28 @@ Class OZOTask {
             return $_
         }
     }
+    # METHODS: WriteJsonFile method (path resolved against the caller's location)
+    Hidden [System.Management.Automation.ErrorRecord] WriteJsonFile([String]$Path,[String]$Json,[System.Management.Automation.PathIntrinsics]$PathIntrinsics) {
+        # Local variables
+        [String] $FullPath = $null
+        # Try to resolve the path literally, against the caller's location
+        Try {
+            [System.Management.Automation.ProviderInfo] $Provider = $null
+            [System.Management.Automation.PSDriveInfo] $Drive = $null
+            $FullPath = $PathIntrinsics.GetUnresolvedProviderPathFromPSPath($Path, [ref]$Provider, [ref]$Drive)
+            # Determine if the path is outside the file system
+            If ($Provider.Name -ne "FileSystem") {
+                # Path is outside the file system, such as Variable:\; throw, so that nothing is written to a relative path in the process's folder
+                throw [System.ArgumentException]::new(("The path '" + $Path + "' is in the " + $Provider.Name + " provider; the JSON file must be written to the file system."), "Path")
+            }
+            # Success
+        } Catch {
+            # Failure, such as a drive that doesn't exist; return the error record so the calling function can write it once, as an ordinary error
+            return $_
+        }
+        # Write the file to the resolved path; returns null on success, or the error record of a failed write
+        return $this.WriteJsonFile($FullPath, $Json)
+    }
     # METHODS: UpdateTask method
     [Void] UpdateTask() {
         # Determine if no task with this name exists
@@ -894,7 +943,7 @@ Class OZOJsonTask {
                     $this.ConvertToBoolean($this.Json.Once,"Once"),
                     $this.Json.OnceDateTime,
                     $this.ConvertToBoolean($this.Json.Scheduled,"Scheduled"),
-                    $this.Json.Schedules
+                    $this.ConvertToScheduleArray($this.Json.Schedules)
                 )
             }
         }
@@ -915,6 +964,67 @@ Class OZOJsonTask {
         $this.ozoLogger.Write(($this.Json.Name + " " + $Key + " value '" + $Value + "' is not true or false; using " + [Boolean]$Value + "."),"Warning")
         # Return
         return [Boolean]$Value
+    }
+    # METHODS: ConvertToScheduleArray method
+    Hidden [Object[]] ConvertToScheduleArray([Object]$Schedules) {
+        # Determine if Schedules is null
+        If ($null -eq $Schedules) {
+            # Schedules is null; return an empty array
+            return @()
+        }
+        # Determine if Schedules is already an array
+        If ($Schedules -is [Array]) {
+            # Schedules is an array; return it unchanged
+            return $Schedules
+        }
+        # Determine if Schedules is the {"value":[...],"Count":n} wrapper that version 1.0.x of Export-OZOScheduledTask wrote in Windows PowerShell 5.1 for a single schedule
+        If (@($Schedules.PSObject.Properties.Name) -Contains "value" -And @($Schedules.PSObject.Properties.Name) -Contains "Count") {
+            # Schedules is the wrapper; return the schedules it holds
+            return @($Schedules.value)
+        }
+        # Schedules is a single schedule that isn't in a list; return it as a list of one
+        return @($Schedules)
+    }
+    # METHODS: ReadUtf8JsonFile method
+    Hidden [Object] ReadUtf8JsonFile([String]$JsonFile) {
+        # Try to read the file as UTF-8 when it has no byte order mark and holds non-ASCII bytes; Windows PowerShell 5.1's Get-Content reads such a file in the ANSI code page and garbles it
+        Try {
+            # Get the file
+            $JsonItem = Get-Item -LiteralPath $JsonFile -Force -ErrorAction Stop
+            # Determine if the item isn't a file
+            If ($JsonItem -IsNot [System.IO.FileInfo]) {
+                # Item isn't a file; return null so that the caller reads it with Get-Content, as earlier versions did
+                return $null
+            }
+            # Read the bytes
+            [Byte[]] $Bytes = [System.IO.File]::ReadAllBytes($JsonItem.FullName)
+            # Determine if the file starts with a UTF-8 or UTF-16 byte order mark
+            If (($Bytes.Length -ge 3 -And $Bytes[0] -eq 0xEF -And $Bytes[1] -eq 0xBB -And $Bytes[2] -eq 0xBF) -Or ($Bytes.Length -ge 2 -And (($Bytes[0] -eq 0xFF -And $Bytes[1] -eq 0xFE) -Or ($Bytes[0] -eq 0xFE -And $Bytes[1] -eq 0xFF)))) {
+                # File has a byte order mark; return null, because Get-Content reads it correctly in both editions
+                return $null
+            }
+            # Control variable
+            [Boolean] $NonAscii = $false
+            # Iterate over the bytes to find a non-ASCII byte
+            ForEach ($Byte in $Bytes) {
+                # Determine if the byte is outside ASCII
+                If ($Byte -gt 0x7F) {
+                    # Byte is outside ASCII; record it and stop looking
+                    $NonAscii = $true
+                    break
+                }
+            }
+            # Determine if every byte is ASCII
+            If ($NonAscii -eq $false) {
+                # Every byte is ASCII; return null, because Get-Content reads it the same in every encoding
+                return $null
+            }
+            # Return the text, decoded strictly so that bytes that aren't valid UTF-8 throw
+            return [System.Text.UTF8Encoding]::new($false, $true).GetString($Bytes)
+        } Catch {
+            # Failure; the file couldn't be read or isn't valid UTF-8, so return null and let the caller read it with Get-Content and report any error, as earlier versions did
+            return $null
+        }
     }
     # METHODS: ValidateConfiguration method
     Hidden [Boolean] ValidateConfiguration($JsonFile,$JsonString) {
@@ -938,8 +1048,16 @@ Class OZOJsonTask {
         Try {
             # Determine if JsonFile is not null or empty
             If ([String]::IsNullOrEmpty($JsonFile) -eq $false) {
-                # JsonFile is provided; read and convert it
-                $this.Json = (Get-Content -LiteralPath $JsonFile -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop)
+                # JsonFile is provided; try to read it as UTF-8 without a byte order mark
+                $Utf8Text = $this.ReadUtf8JsonFile($JsonFile)
+                # Determine if the file was read as UTF-8
+                If ($null -ne $Utf8Text) {
+                    # File was read as UTF-8; convert the text
+                    $this.Json = ($Utf8Text | ConvertFrom-Json -ErrorAction Stop)
+                } Else {
+                    # File wasn't read as UTF-8; read and convert it with Get-Content, as earlier versions did
+                    $this.Json = (Get-Content -LiteralPath $JsonFile -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop)
+                }
             # ElseIf determine if JsonString is not null or empty
             } ElseIf ([String]::IsNullOrEmpty($JsonString) -eq $false) {
                 # JsonString is provided; convert it
@@ -1106,7 +1224,7 @@ Function Export-OZOScheduledTask {
         .LINK
         https://github.com/onezeroone-dev/OZOTaskScheduler-PowerShell-Module/blob/main/Documentation/Export-OZOScheduledTask.md
         .NOTES
-        This function requires Administrator privileges. The task name is matched literally; wildcard characters aren't supported. The task can be in any Task Scheduler folder. If tasks with that name exist in more than one folder, the function logs an error and doesn't write a file. Errors and warnings are written through OZOLogger; use -Verbose to see why the function wrote no file. An error writing the file itself is an ordinary PowerShell error; the function also logs it through OZOLogger, and its verbose message reports the failure.
+        This function requires Administrator privileges. The task name is matched literally; wildcard characters aren't supported. The task can be in any Task Scheduler folder. If tasks with that name exist in more than one folder, the function logs an error and doesn't write a file. Errors and warnings are written through OZOLogger; use -Verbose to see why the function wrote no file. An error writing the file itself is an ordinary PowerShell error; the function also logs it through OZOLogger, and its verbose message reports the failure. An OutFile on a drive that doesn't exist, or outside the file system (such as Variable:\), is reported the same way, and no file is written.
     #>
 
     # Parameters
@@ -1143,8 +1261,8 @@ Function Export-OZOScheduledTask {
         }
         # Convert the definition to JSON; the depth covers Settings.IdleSettings
         [String] $Json = ($Task | ConvertTo-Json -Depth 5)
-        # Write the file; WriteJsonFile returns null on success, or the error record of a failed write
-        [System.Management.Automation.ErrorRecord] $WriteError = $ozoGetScheduledTask.WriteJsonFile($PSCmdlet.GetUnresolvedProviderPathFromPSPath($OutFile), $Json)
+        # Write the file; WriteJsonFile resolves OutFile against the current location and returns null on success, or the error record of a path that can't be used or a failed write
+        [System.Management.Automation.ErrorRecord] $WriteError = $ozoGetScheduledTask.WriteJsonFile($OutFile, $Json, $PSCmdlet.SessionState.Path)
         # Determine if the file was written
         If ($null -eq $WriteError) {
             # File was written; report the result
