@@ -16,7 +16,7 @@ Describe "OZOTaskScheduler functions" {
         It "registers a task from a JSON string, running a .ps1 with powershell.exe as SYSTEM" {
             New-OZOScheduledTask -JsonString ($script:Definition | ConvertTo-Json -Depth 5 -Compress)
             Should -Invoke Register-ScheduledTask -ModuleName OZOTaskScheduler -Times 1 -Exactly -ParameterFilter {
-                $TaskName -eq "Example" -and $User -eq "SYSTEM" -and $Action.Execute -eq "powershell.exe" -and $Action.Arguments -match [Regex]::Escape('-File "' + $script:Script + '"')
+                $TaskName -eq "Example" -and $User -eq "SYSTEM" -and (Split-Path -Path $Action.Execute -Leaf) -eq "powershell.exe" -and $Action.Arguments -match [Regex]::Escape('-File "' + $script:Script + '"')
             }
         }
         It "registers a task from a JSON file" {
@@ -28,7 +28,7 @@ Describe "OZOTaskScheduler functions" {
         It "runs files other than .ps1 with cmd.exe" {
             $script:Definition.Script = New-OZOTestScriptFile -Name "Example.cmd"
             New-OZOScheduledTask -JsonString ($script:Definition | ConvertTo-Json -Depth 5 -Compress)
-            Should -Invoke Register-ScheduledTask -ModuleName OZOTaskScheduler -Times 1 -Exactly -ParameterFilter { $Action.Execute -eq "cmd.exe" }
+            Should -Invoke Register-ScheduledTask -ModuleName OZOTaskScheduler -Times 1 -Exactly -ParameterFilter { (Split-Path -Path $Action.Execute -Leaf) -eq "cmd.exe" }
         }
         It "creates one weekly trigger for each valid schedule, plus Once and AtReboot triggers" {
             $script:Definition.Scheduled = $true

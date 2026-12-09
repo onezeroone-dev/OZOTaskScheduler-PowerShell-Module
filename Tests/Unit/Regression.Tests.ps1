@@ -665,4 +665,94 @@ Describe "Regression tests" {
             ($Verbose.Message -join "`n") | Should -Not -Match "Exported the task"
         }
     }
+    # Security review 2026-12-08 (PaulBlart): MEDIUM-1 and L1
+    Describe "MEDIUM-1: cmd.exe actions quote the whole command line with /S, so a spaced script path can't split" {
+        BeforeEach {
+            $script:SpacedScript = New-OZOTestScriptFile -Name "My Scripts\Example.cmd"
+            $script:Definition.Script = $script:SpacedScript
+        }
+        It "builds the Argument as /Q /S /C with the script and quoted Parameters inside one pair of outer quotes" {
+            $script:Definition.Parameters = '"x y"'
+            New-OZOScheduledTask -JsonString ($script:Definition | ConvertTo-Json -Depth 5 -Compress)
+            [String]$script:OZOTestTasks[0].Actions[0].Arguments | Should -BeExactly ('/Q /S /C ""' + $script:SpacedScript + '" "x y""')
+        }
+        It "builds the Argument as /Q /S /C when Parameters is empty" {
+            New-OZOScheduledTask -JsonString ($script:Definition | ConvertTo-Json -Depth 5 -Compress)
+            [String]$script:OZOTestTasks[0].Actions[0].Arguments | Should -BeExactly ('/Q /S /C ""' + $script:SpacedScript + '" "')
+        }
+        It "reads back Script and Parameters from a new-format action, with Parameters <Parameters>" -ForEach @(
+            @{ Parameters = '"x y"' }
+            @{ Parameters = 'plain -Switch' }
+            @{ Parameters = '' }
+        ) {
+            $Action = New-ScheduledTaskAction -Execute "cmd.exe" -Argument ('/Q /S /C ""' + $script:SpacedScript + '" ' + $Parameters + '"') -WorkingDirectory ([String]$TestDrive)
+            $script:OZOTestTasks.Add((New-OZOTestScheduledTask -TaskName "Example" -Action $Action))
+            $Task = Get-OZOScheduledTask -TaskName "Example"
+            $Task.Script | Should -BeExactly $script:SpacedScript
+            $Task.Parameters | Should -BeExactly $Parameters
+            (Get-OZOTestLogMessage -Level Warning) | Should -BeNullOrEmpty
+        }
+        It "still reads back Script and Parameters from an old-format action" {
+            $Action = New-ScheduledTaskAction -Execute "cmd.exe" -Argument ('/Q /C "' + $script:SpacedScript + '" "x y"') -WorkingDirectory ([String]$TestDrive)
+            $script:OZOTestTasks.Add((New-OZOTestScheduledTask -TaskName "Example" -Action $Action))
+            $Task = Get-OZOScheduledTask -TaskName "Example"
+            $Task.Script | Should -BeExactly $script:SpacedScript
+            $Task.Parameters | Should -BeExactly '"x y"'
+        }
+        It "round-trips Script and Parameters through New, Export and New again" {
+            $script:Definition.Parameters = '"x y" -Flag'
+            New-OZOScheduledTask -JsonString ($script:Definition | ConvertTo-Json -Depth 5 -Compress)
+            $OutFile = Join-Path -Path $TestDrive -ChildPath "RoundTrip.json"
+            Export-OZOScheduledTask -TaskName "Example" -OutFile $OutFile
+            $Exported = Get-Content -LiteralPath $OutFile -Raw | ConvertFrom-Json
+            $Exported.Script | Should -BeExactly $script:SpacedScript
+            $Exported.Parameters | Should -BeExactly '"x y" -Flag'
+            $script:OZOTestTasks.Clear()
+            New-OZOScheduledTask -JsonFile $OutFile
+            [String]$script:OZOTestTasks[0].Actions[0].Arguments | Should -BeExactly ('/Q /S /C ""' + $script:SpacedScript + '" "x y" -Flag"')
+        }
+        It "leaves the PowerShell action's Argument unchanged" {
+            $script:Definition.Script = New-OZOTestScriptFile -Name "My Scripts\Example.ps1"
+            $script:Definition.Parameters = '"x y"'
+            New-OZOScheduledTask -JsonString ($script:Definition | ConvertTo-Json -Depth 5 -Compress)
+            [String]$script:OZOTestTasks[0].Actions[0].Arguments | Should -BeExactly ('-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy RemoteSigned -File "' + $script:Definition.Script + '" "x y"')
+        }
+    }
+    Describe "L1: actions name powershell.exe and cmd.exe by their full System32 path" {
+        BeforeEach {
+            $script:SystemFolder = [Environment]::GetFolderPath("System")
+            $script:SystemFolder | Should -Not -BeNullOrEmpty
+        }
+        It "registers a .ps1 task with the full path of Windows PowerShell" {
+            New-OZOScheduledTask -JsonString ($script:Definition | ConvertTo-Json -Depth 5 -Compress)
+            [String]$script:OZOTestTasks[0].Actions[0].Execute | Should -BeExactly (Join-Path -Path $script:SystemFolder -ChildPath "WindowsPowerShell\v1.0\powershell.exe")
+        }
+        It "registers other files with the full path of cmd.exe" {
+            $script:Definition.Script = New-OZOTestScriptFile -Name "Example.cmd"
+            New-OZOScheduledTask -JsonString ($script:Definition | ConvertTo-Json -Depth 5 -Compress)
+            [String]$script:OZOTestTasks[0].Actions[0].Execute | Should -BeExactly (Join-Path -Path $script:SystemFolder -ChildPath "cmd.exe")
+        }
+        It "still reads back a PowerShell action whose Execute is <Execute>" -ForEach @(
+            @{ Execute = "powershell.exe" }
+            @{ Execute = "%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" }
+            @{ Execute = "C:\WINDOWS\System32\WindowsPowerShell\v1.0\powershell.exe" }
+        ) {
+            $Action = New-ScheduledTaskAction -Execute $Execute -Argument ('-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy RemoteSigned -File "' + $script:Script + '" -X 1') -WorkingDirectory ([String]$TestDrive)
+            $script:OZOTestTasks.Add((New-OZOTestScheduledTask -TaskName "Example" -Action $Action))
+            $Task = Get-OZOScheduledTask -TaskName "Example"
+            $Task.Script | Should -BeExactly $script:Script
+            $Task.Parameters | Should -BeExactly "-X 1"
+        }
+        It "still reads back a cmd.exe action whose Execute is <Execute>" -ForEach @(
+            @{ Execute = "cmd.exe" }
+            @{ Execute = "%SystemRoot%\System32\cmd.exe" }
+            @{ Execute = "C:\WINDOWS\system32\cmd.exe" }
+        ) {
+            $Action = New-ScheduledTaskAction -Execute $Execute -Argument '/Q /C "C:\Temp\Example.cmd" -X 1' -WorkingDirectory "C:\Temp"
+            $script:OZOTestTasks.Add((New-OZOTestScheduledTask -TaskName "Example" -Action $Action))
+            $Task = Get-OZOScheduledTask -TaskName "Example"
+            $Task.Script | Should -BeExactly "C:\Temp\Example.cmd"
+            $Task.Parameters | Should -BeExactly "-X 1"
+        }
+    }
 }
