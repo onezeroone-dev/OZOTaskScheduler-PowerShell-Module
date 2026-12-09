@@ -192,7 +192,7 @@ The "If the key is omitted" values are the defaults of `New-ScheduledTaskSetting
 |-----|-------------|
 | `WeekDay` | The day of the week: `Sunday`, `Monday`, `Tuesday`, `Wednesday`, `Thursday`, `Friday` or `Saturday`. |
 | `StartTime` | The time of day the task starts, as a value PowerShell can convert to a `DateTime`, such as `8:00 AM` or `20:00`. PowerShell converts it in the invariant culture, so use English AM and PM or the 24-hour clock. |
-| `RandomDelay` | The maximum number of seconds by which the start time is randomly delayed, from `0` to `3600`. A value that isn't a number makes the entry invalid. If the key is omitted, the delay is `0`. |
+| `RandomDelay` | The maximum number of seconds by which the start time is randomly delayed, from `0` to `3600`. A value that isn't a number makes the entry invalid. If the key is omitted or empty, the delay is `0`. |
 
 Invalid entries are skipped, as long as at least one entry is valid. If `Scheduled` is `true` and no entry is valid, validation fails.
 
@@ -214,7 +214,7 @@ A `StartTime` with a time zone, such as `2099-12-31T20:00:00Z`, is converted to 
 | Key | Description |
 |-----|-------------|
 | `DateTime` | The date and time the task runs, as an ISO 8601 value. A value without a time zone is local time; a value with one, such as `2099-12-31T09:00:00Z` or `2099-12-31T09:00:00+02:00`, is registered for that moment, in both PowerShell 7 and Windows PowerShell 5.1. It must not be in the past, unless the definition also has a weekly or startup trigger; see below. |
-| `RandomDelay` | The maximum number of seconds by which the start time is randomly delayed, from `0` to `3600`. A value that isn't a number makes the one-time trigger invalid. If the key is omitted, the delay is `0`. |
+| `RandomDelay` | The maximum number of seconds by which the start time is randomly delayed, from `0` to `3600`. A value that isn't a number makes the one-time trigger invalid. If the key is omitted or empty, the delay is `0`. |
 
 When `Once` is `true` and `OnceDateTime` is in the past, but the definition also has a weekly (`Scheduled`) or startup (`AtReboot`) trigger, the one-time trigger is skipped with a warning and the other triggers are registered. A definition exported after its one-time trigger has passed can therefore still be used. When `Once` is the only such trigger, a past date fails validation.
 

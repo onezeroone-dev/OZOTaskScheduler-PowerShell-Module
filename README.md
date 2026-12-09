@@ -2,12 +2,25 @@
 
 OZOTaskScheduler is a PowerShell module for managing Windows Task Scheduler tasks. Its functions create, update, enable, disable, export and remove tasks from simple JSON definitions, so a task can be kept in version control and deployed the same way on every computer. It's aimed at Windows administrators who schedule PowerShell or batch scripts.
 
+- [Prerequisites](#prerequisites)
+- [Installation](#installation)
+- [Getting started](#getting-started)
+- [Functions](#functions)
+- [Classes](#classes)
+- [Logging](#logging)
+- [Running the tests](#running-the-tests)
+- [Changelog](#changelog)
+- [License](#license)
+- [Trademarks](#trademarks)
+- [Security](#security)
+- [Acknowledgements](#acknowledgements)
+
 ## Prerequisites
 
 - Windows, with the built-in ScheduledTasks module.
 - Windows PowerShell 5.1 or PowerShell 7. The unit tests are run in Windows PowerShell 5.1 and PowerShell 7.6, and the integration test in Windows PowerShell 5.1 and PowerShell 7.7. Whichever edition creates a task, the task runs `.ps1` scripts with Windows PowerShell (`powershell.exe`).
 - An elevated (Administrator) session. The module declares `#Requires -RunAsAdministrator`, so `Import-Module` fails in a session that isn't elevated.
-- The [OZOLogger](https://github.com/onezeroone-dev/OZOLogger-PowerShell-Module) module. `Install-Module` installs it automatically.
+- The [OZOLogger](https://www.powershellgallery.com/packages/OZOLogger) module, version 1.2.1 or later. `Install-Module` installs it with OZOTaskScheduler. If you copy the module by hand instead, install OZOLogger first: `Import-Module OZOTaskScheduler` fails without it.
 
 ## Installation
 
@@ -17,6 +30,8 @@ The module is published to the [PowerShell Gallery](https://learn.microsoft.com/
 Install-Module -Name OZOTaskScheduler
 Import-Module -Name OZOTaskScheduler
 ```
+
+Version 1.1.1 requires OZOLogger 1.2.1 or later, which is signed with a newer code-signing certificate than OZOLogger 1.1.0 and earlier. If an older OZOLogger is installed, update it first by following [Verified upgrade across the code-signing certificate change](Documentation/Verified-Upgrade.md). The [upgrading notes in the change log](CHANGELOG.md#upgrading-to-version-111) explain why.
 
 ## Getting started
 
@@ -78,7 +93,7 @@ pwsh -NoProfile -File .\Tests\Invoke-UnitTests.ps1
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Tests\Invoke-UnitTests.ps1
 ```
 
-The script imports Pester explicitly, because Windows PowerShell 5.1 ships with Pester 3.4, and exits with the number of failed tests. Add `-Output Detailed` to list every test. To install Pester, run `Install-Module -Name Pester -Scope CurrentUser -SkipPublisherCheck`.
+The script imports Pester explicitly, because Windows PowerShell 5.1 ships with Pester 3.4, and exits with the number of failed tests. Add `-Output Detailed` to list every test. To install Pester, run `Install-Module -Name Pester -Scope CurrentUser -Force -SkipPublisherCheck`; `-Force` is needed beside the Pester 3.4.0 that comes with Windows.
 
 To check the code with [PSScriptAnalyzer](https://learn.microsoft.com/powershell/utility-modules/psscriptanalyzer/overview), run:
 
@@ -113,6 +128,10 @@ Copyright (C) 2026 Andy Lievertz.
 
 This module is free software, released under the [GNU General Public License, version 2 only (GPL-2.0-only)](LICENSE). It comes with no warranty, to the extent permitted by law; see sections 11 and 12 of the licence.
 
+## Trademarks
+
+Microsoft, Windows and PowerShell are trademarks of the Microsoft group of companies. Claude and Claude Code are trademarks of Anthropic. This project isn't affiliated with, sponsored by or endorsed by either organisation; their names are used only to identify the software that the module works with or was built with.
+
 ## Security
 
 To report a security problem, see [SECURITY.md](SECURITY.md).
@@ -120,3 +139,7 @@ To report a security problem, see [SECURITY.md](SECURITY.md).
 ## Acknowledgements
 
 Special thanks to my employer, [Sonic Healthcare USA](https://sonichealthcareusa.com), who supports the growth of my PowerShell skillset and enables me to contribute portions of my work product to the PowerShell community. Thanks also to GitHub Copilot (Claude Sonnet 5), which assisted with this module by pairing on design reviews, the `Once`/`Settings` feature work, `GetExistingTask()`, and the integration test suite.
+
+The maintainer wrote versions 1.0.0 and 1.0.1.
+
+Version 1.1.0 of this module, including its code changes, tests and documentation, was developed with Claude (Anthropic) through Claude Code, working as a consultant alongside the agents Pshelly (PowerShell code and tests) and Commela (comments and documentation). Version 1.1.1 was developed the same way, with Pshelly, Commela and Lawra (licensing review). The consultant and the agents are Claude, run with different instructions. The maintainer directed and reviewed all of this work and remains responsible for it.

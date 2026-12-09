@@ -18,7 +18,7 @@ Class OZOOnceDateTime {
     [String] $DateTime = $null
     # METHODS: Constructor method
     OZOOnceDateTime($OnceDateTime) {
-        # Set properties; a UTC date is converted to local time, and a RandomDelay that isn't a number becomes -1 so that Validates rejects it
+        # Set properties; convert a UTC date to local time, and a RandomDelay that isn't a number to -1 so that Validates rejects it
         $this.DateTime    = [OZOOnceDateTime]::ConvertToLocalTime($OnceDateTime.DateTime)
         $this.RandomDelay = [OZOOnceDateTime]::ConvertToRandomDelay($OnceDateTime.RandomDelay)
         # Call Validates to set Valid
@@ -26,12 +26,12 @@ Class OZOOnceDateTime {
     }
     # METHODS: ConvertToLocalTime static method
     Hidden static [Object] ConvertToLocalTime([Object]$Value) {
-        # Determine if Value is a UTC DateTime; PowerShell 7's ConvertFrom-Json turns ISO 8601 strings into DateTime objects, and a UTC one converted to a string loses its Z and would be read as local time
+        # Determine if Value is a UTC DateTime; PowerShell 7's ConvertFrom-Json turns ISO 8601 strings into DateTime objects, and a UTC one loses its Z as a string and is then read as local time
         If ($Value -is [DateTime] -And $Value.Kind -eq [DateTimeKind]::Utc) {
             # Value is a UTC DateTime; return the same moment in local time
             return $Value.ToLocalTime()
         }
-        # Return Value unchanged
+        # Return any other value unchanged
         return $Value
     }
     # METHODS: ConvertToRandomDelay static method
@@ -94,7 +94,7 @@ Class OZOSchedule {
     Hidden [System.Collections.Generic.List[String]] $Weekdays = @("Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday")
     # METHODS: Constructor method
     OZOSchedule($Schedule) {
-        # Set properties; a RandomDelay that isn't a number becomes -1 so that Validates rejects it, and a UTC start time is converted to local time
+        # Set properties; convert a RandomDelay that isn't a number to -1 so that Validates rejects it, and a UTC start time to local time
         $this.RandomDelay = [OZOOnceDateTime]::ConvertToRandomDelay($Schedule.RandomDelay)
         $this.StartTime   = [OZOOnceDateTime]::ConvertToLocalTime($Schedule.StartTime)
         $this.WeekDay     = $Schedule.WeekDay
@@ -885,6 +885,7 @@ Class OZOTask {
         [String] $FullPath = $null
         # Try to resolve the path literally, against the caller's location
         Try {
+            # Resolve the path; the resolver returns the provider and drive through the reference variables
             [System.Management.Automation.ProviderInfo] $Provider = $null
             [System.Management.Automation.PSDriveInfo] $Drive = $null
             $FullPath = $PathIntrinsics.GetUnresolvedProviderPathFromPSPath($Path, [ref]$Provider, [ref]$Drive)
@@ -1019,7 +1020,7 @@ Class OZOJsonTask {
                 # Every byte is ASCII; return null, because Get-Content reads it the same in every encoding
                 return $null
             }
-            # Return the text, decoded strictly so that bytes that aren't valid UTF-8 throw
+            # Success; return the text, decoded strictly so that bytes that aren't valid UTF-8 throw to Catch
             return [System.Text.UTF8Encoding]::new($false, $true).GetString($Bytes)
         } Catch {
             # Failure; the file couldn't be read or isn't valid UTF-8, so return null and let the caller read it with Get-Content and report any error, as earlier versions did
@@ -1224,7 +1225,7 @@ Function Export-OZOScheduledTask {
         .LINK
         https://github.com/onezeroone-dev/OZOTaskScheduler-PowerShell-Module/blob/main/Documentation/Export-OZOScheduledTask.md
         .NOTES
-        This function requires Administrator privileges. The task name is matched literally; wildcard characters aren't supported. The task can be in any Task Scheduler folder. If tasks with that name exist in more than one folder, the function logs an error and doesn't write a file. Errors and warnings are written through OZOLogger; use -Verbose to see why the function wrote no file. An error writing the file itself is an ordinary PowerShell error; the function also logs it through OZOLogger, and its verbose message reports the failure. An OutFile on a drive that doesn't exist, or outside the file system (such as Variable:\), is reported the same way, and no file is written.
+        This function requires Administrator privileges. The task name is matched literally; wildcard characters aren't supported. The task can be in any Task Scheduler folder. If tasks with that name exist in more than one folder, the function logs an error and doesn't write a file. Errors and warnings are written through OZOLogger; use -Verbose to see why the function wrote no file. An error writing the file itself is an ordinary PowerShell error; the function also logs it through OZOLogger, and its verbose message reports the failure. An OutFile outside the file system, such as Variable:\Export.json, or on a drive that doesn't exist, is reported the same way, and no file is written.
     #>
 
     # Parameters

@@ -27,7 +27,8 @@ This example lists the weekday, start time and random delay of each weekly trigg
 
 - The constructor takes an object with `WeekDay`, `StartTime` and `RandomDelay` properties, such as one entry of the `Schedules` list in a [task definition](about_OZOTaskDefinition.md#schedules), and sets `Valid` by calling `Validates()`.
 - A schedule is valid when `WeekDay` is a day name from Sunday to Saturday, `StartTime` can be converted to a `DateTime`, and `RandomDelay` is from 0 to `RandomDelayMax` (3600) seconds.
-- A `RandomDelay` that can't be converted to a whole number, such as `"abc"`, is stored as -1, so the schedule is invalid; a missing `RandomDelay` is 0. A UTC `StartTime` that PowerShell 7's `ConvertFrom-Json` has turned into a `DateTime` is converted to local time first, as Windows PowerShell 5.1 does. Both use the hidden static methods of [OZOOnceDateTime](OZOOnceDateTime.md#methods).
+- A `RandomDelay` that isn't a number, such as `"abc"`, is stored as -1, so the schedule is invalid. A missing or empty `RandomDelay` is 0, and a number with a fraction is rounded to a whole number of seconds.
+- A UTC `StartTime` that PowerShell 7's `ConvertFrom-Json` has turned into a `DateTime` is converted to local time before it's stored, as Windows PowerShell 5.1 does. The constructor converts `RandomDelay` and `StartTime` with the hidden static methods of [OZOOnceDateTime](OZOOnceDateTime.md#methods).
 - When a task is registered, invalid schedules are skipped, as long as at least one schedule is valid.
 - When a task is read from Task Scheduler, a weekly trigger that covers several days becomes one `OZOSchedule` per day, and `StartTime` is formatted as `h:mm tt` in the invariant culture, for example `8:00 PM`, whatever the computer's culture. The value can therefore be used in a definition on any computer.
 
