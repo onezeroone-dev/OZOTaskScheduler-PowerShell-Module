@@ -33,7 +33,11 @@
     # ProcessorArchitecture = ''
     # Modules that must be imported into the global environment prior to importing this module
     RequiredModules = @(
-        "OZOLogger"
+        @{
+            ModuleName    = "OZOLogger"
+            GUID          = "bfac40de-f4c1-4607-b0e6-ebd1ce8ca9a3"
+            ModuleVersion = "1.2.1"
+        }
     )
     # Assemblies that must be loaded prior to importing this module
     # RequiredAssemblies = @()
