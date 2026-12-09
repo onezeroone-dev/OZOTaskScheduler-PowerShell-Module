@@ -95,7 +95,7 @@ pwsh -NoProfile -File .\Tests\Invoke-UnitTests.ps1
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Tests\Invoke-UnitTests.ps1
 ```
 
-The script imports Pester explicitly, because Windows PowerShell 5.1 ships with Pester 3.4, and exits with the number of failed tests. Add `-Output Detailed` to list every test. To install Pester, run `Install-Module -Name Pester -Scope CurrentUser -Force -SkipPublisherCheck`; `-Force` is needed beside the Pester 3.4.0 that comes with Windows.
+The script imports Pester explicitly, because Windows PowerShell 5.1 ships with Pester 3.4, and exits with 0 only when the whole run passed; otherwise it exits with the number of failed tests, test files and blocks (at least 1), so a test file that fails to load also fails the run. It warns about each skipped test, and refuses to run in an elevated session. Add `-Output Detailed` to list every test. To install Pester, run `Install-Module -Name Pester -Scope CurrentUser -Force -SkipPublisherCheck`; `-Force` is needed beside the Pester 3.4.0 that comes with Windows.
 
 To check the code with [PSScriptAnalyzer](https://learn.microsoft.com/powershell/utility-modules/psscriptanalyzer/overview), run:
 

@@ -525,6 +525,17 @@ Describe "Regression tests" {
                 $Schedule.RandomDelay | Should -Be 0
             }
         }
+        It "still converts RandomDelay <Value> to <Expected>, as assigning it to an Int32 property did in version 1.1.0" -ForEach @(
+            @{ Value = ""; Expected = 0 }
+            @{ Value = "30.6"; Expected = 31 }
+        ) {
+            InModuleScope OZOTaskScheduler -Parameters $_ {
+                Param ($Value, $Expected)
+                $Schedule = [OZOSchedule]::new([PSCustomObject]@{ WeekDay = "Monday"; StartTime = "8:00 AM"; RandomDelay = $Value })
+                $Schedule.RandomDelay | Should -Be $Expected
+                $Schedule.Valid | Should -BeTrue
+            }
+        }
         It "New-OZOScheduledTask registers the valid schedules and skips the one with a bad RandomDelay" {
             $script:Definition.AtReboot = $false
             $script:Definition.Scheduled = $true
@@ -561,6 +572,25 @@ Describe "Regression tests" {
             $Json | Should -Match '"value":\['
             { New-OZOScheduledTask -JsonString $Json } | Should -Not -Throw
             @($script:OZOTestTasks[0].Triggers | Where-Object { $_.CimClass.CimClassName -eq "MSFT_TaskWeeklyTrigger" }).Count | Should -Be 1
+        }
+        It "reads a wrapper that holds two schedules as two weekly triggers" {
+            $Json = $script:Json -replace '"Schedules":\[\]', '"Schedules":{"value":[{"WeekDay":"Monday","StartTime":"8:00 AM","RandomDelay":0},{"WeekDay":"Friday","StartTime":"8:00 AM","RandomDelay":0}],"Count":2}'
+            $Json | Should -Match '"Count":2'
+            New-OZOScheduledTask -JsonString $Json
+            @($script:OZOTestTasks[0].Triggers | Where-Object { $_.CimClass.CimClassName -eq "MSFT_TaskWeeklyTrigger" }).Count | Should -Be 2
+        }
+        It "treats an empty wrapper as no schedules: no error thrown, nothing registered, the no-valid-schedules error logged" {
+            $Json = $script:Json -replace '"Schedules":\[\]', '"Schedules":{"value":[],"Count":0}'
+            $Json | Should -Match '"Count":0'
+            { New-OZOScheduledTask -JsonString $Json } | Should -Not -Throw
+            $script:OZOTestTasks.Count | Should -Be 0
+            (Get-OZOTestLogMessage -Level Error) -join "`n" | Should -Match "no valid schedules were found"
+        }
+        It "treats Schedules null as no schedules: no error thrown, nothing registered" {
+            $Json = $script:Json -replace '"Schedules":\[\]', '"Schedules":null'
+            $Json | Should -Match '"Schedules":null'
+            { New-OZOScheduledTask -JsonString $Json } | Should -Not -Throw
+            $script:OZOTestTasks.Count | Should -Be 0
         }
         It "still reads a list of schedules" {
             $Json = $script:Json -replace '"Schedules":\[\]', '"Schedules":[{"WeekDay":"Monday","StartTime":"8:00 AM","RandomDelay":0},{"WeekDay":"Friday","StartTime":"8:00 AM","RandomDelay":0}]'
@@ -604,7 +634,7 @@ Describe "Regression tests" {
             [DateTimeOffset]::Parse($StartBoundary, [System.Globalization.CultureInfo]::InvariantCulture).LocalDateTime.ToString("yyyy-MM-dd HH:mm", [System.Globalization.CultureInfo]::InvariantCulture) | Should -Be "2099-12-31 09:00"
         }
     }
-    Describe "R4: a JSON file in UTF-8 without a byte order mark is read as UTF-8" {
+    Describe "R4: a JSON file in UTF-8 without a byte order mark is read as UTF-8 (Windows PowerShell 5.1)" {
         BeforeEach {
             $script:JsonFile = Join-Path -Path $TestDrive -ChildPath "Definition.json"
             $script:Name = "Sauvegarde nocturne " + [Char]0x00E9 + "t" + [Char]0x00E9
@@ -612,6 +642,23 @@ Describe "Regression tests" {
         It "reads a non-ASCII task name from a UTF-8 file without a BOM" {
             $script:Definition.Name = $script:Name
             [System.IO.File]::WriteAllText($script:JsonFile, ($script:Definition | ConvertTo-Json -Depth 5), [System.Text.UTF8Encoding]::new($false))
+            New-OZOScheduledTask -JsonFile $script:JsonFile
+            $script:OZOTestTasks[0].TaskName | Should -BeExactly $script:Name
+        }
+        It "Set-OZOScheduledTask updates the existing task named in a UTF-8 file without a BOM" {
+            $script:OZOTestTasks.Add((New-OZOTestScheduledTask -TaskName $script:Name))
+            $script:Definition.Name = $script:Name
+            $script:Definition.Parameters = "-Changed"
+            [System.IO.File]::WriteAllText($script:JsonFile, ($script:Definition | ConvertTo-Json -Depth 5), [System.Text.UTF8Encoding]::new($false))
+            Set-OZOScheduledTask -JsonFile $script:JsonFile
+            @($script:OZOTestTasks).Count | Should -Be 1
+            $script:OZOTestTasks[0].TaskName | Should -BeExactly $script:Name
+            [String]$script:OZOTestTasks[0].Actions[0].Arguments | Should -Match ([Regex]::Escape('" -Changed'))
+        }
+        It "still reads a UTF-16LE file with a BOM" {
+            $script:Definition.Name = $script:Name
+            [System.IO.File]::WriteAllText($script:JsonFile, ($script:Definition | ConvertTo-Json -Depth 5), [System.Text.UnicodeEncoding]::new($false, $true))
+            [System.IO.File]::ReadAllBytes($script:JsonFile)[0..1] | Should -Be @(0xFF, 0xFE)
             New-OZOScheduledTask -JsonFile $script:JsonFile
             $script:OZOTestTasks[0].TaskName | Should -BeExactly $script:Name
         }
@@ -644,7 +691,21 @@ Describe "Regression tests" {
             { Export-OZOScheduledTask -TaskName "Example" -OutFile ($script:MissingDrive + ":\Export.json") -ErrorAction SilentlyContinue } | Should -Not -Throw
         }
         It "still lets -ErrorAction Stop and try/catch catch the error for a drive that doesn't exist" {
-            { Export-OZOScheduledTask -TaskName "Example" -OutFile ($script:MissingDrive + ":\Export.json") -ErrorAction Stop } | Should -Throw "*$($script:MissingDrive)*"
+            $Caught = $null
+            Try {
+                Export-OZOScheduledTask -TaskName "Example" -OutFile ($script:MissingDrive + ":\Export.json") -ErrorAction Stop
+            } Catch {
+                $Caught = $_
+            }
+            $Caught | Should -Not -BeNullOrEmpty
+            $Caught.Exception.GetBaseException() | Should -BeOfType ([System.Management.Automation.DriveNotFoundException])
+            $Caught.Exception.Message | Should -BeLike ("*drive with the name '" + $script:MissingDrive + "' does not exist*")
+        }
+        It "still writes to a PowerShell drive path such as TestDrive:\, with no error and the success verbose message" {
+            $Verbose = Export-OZOScheduledTask -TaskName "Example" -OutFile "TestDrive:\Export.json" -Verbose -ErrorVariable WriteErrors 4>&1 | Where-Object { $_ -is [System.Management.Automation.VerboseRecord] }
+            @($WriteErrors).Count | Should -Be 0
+            Test-Path -LiteralPath (Join-Path -Path $TestDrive -ChildPath "Export.json") | Should -BeTrue
+            ($Verbose.Message -join "`n") | Should -Match "Exported the task 'Example'"
         }
         It "writes one error, the failure verbose message and an OZOLogger error for a drive that doesn't exist" {
             $Verbose = Export-OZOScheduledTask -TaskName "Example" -OutFile ($script:MissingDrive + ":\Export.json") -Verbose -ErrorAction SilentlyContinue -ErrorVariable WriteErrors 4>&1 | Where-Object { $_ -is [System.Management.Automation.VerboseRecord] }
@@ -710,6 +771,30 @@ Describe "Regression tests" {
             $script:OZOTestTasks.Clear()
             New-OZOScheduledTask -JsonFile $OutFile
             [String]$script:OZOTestTasks[0].Actions[0].Arguments | Should -BeExactly ('/Q /S /C ""' + $script:SpacedScript + '" "x y" -Flag"')
+        }
+        It "runs the real script, not a decoy named after the first word of its path, when cmd.exe gets the registered Argument" {
+            # The split happens at the first space of the full path, so the TestDrive path itself must have none
+            If ([String]$TestDrive -match " ") { Set-ItResult -Skipped -Because "the TestDrive path contains a space" }
+            $RealMarker = Join-Path -Path $TestDrive -ChildPath "real-marker.txt"
+            $DecoyMarker = Join-Path -Path $TestDrive -ChildPath "decoy-marker.txt"
+            $Job = New-OZOTestScriptFile -Name "My Scripts\job.cmd"
+            [System.IO.File]::WriteAllText($Job, ('@echo REAL %*>"' + $RealMarker + '"' + "`r`n"), [System.Text.Encoding]::ASCII)
+            [System.IO.File]::WriteAllText((Join-Path -Path $TestDrive -ChildPath "My.cmd"), ('@echo DECOY %*>"' + $DecoyMarker + '"' + "`r`n"), [System.Text.Encoding]::ASCII)
+            $script:Definition.Script = $Job
+            $script:Definition.Parameters = '"x y"'
+            New-OZOScheduledTask -JsonString ($script:Definition | ConvertTo-Json -Depth 5 -Compress)
+            $Argument = [String]$script:OZOTestTasks[0].Actions[0].Arguments
+            $Argument | Should -Not -BeNullOrEmpty
+            # Start cmd.exe with ProcessStartInfo.Arguments, which passes the string to the process unchanged, as Task Scheduler does; the call operator would re-quote it
+            $StartInfo = [System.Diagnostics.ProcessStartInfo]::new((Join-Path -Path $env:SystemRoot -ChildPath "System32\cmd.exe"), $Argument)
+            $StartInfo.UseShellExecute = $false
+            $StartInfo.CreateNoWindow = $true
+            $StartInfo.WorkingDirectory = [String]$TestDrive
+            $Process = [System.Diagnostics.Process]::Start($StartInfo)
+            $Process.WaitForExit(30000) | Should -BeTrue
+            Test-Path -LiteralPath $DecoyMarker | Should -BeFalse
+            Test-Path -LiteralPath $RealMarker | Should -BeTrue
+            ([System.IO.File]::ReadAllText($RealMarker)).Trim() | Should -BeExactly 'REAL "x y"'
         }
         It "leaves the PowerShell action's Argument unchanged" {
             $script:Definition.Script = New-OZOTestScriptFile -Name "My Scripts\Example.ps1"

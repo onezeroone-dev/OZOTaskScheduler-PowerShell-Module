@@ -115,7 +115,7 @@ The following definition creates a task that runs when a user logs on. It's also
 |-----|-------------|
 | `Name` | The name of the scheduled task. Required. |
 | `Script` | The full path of the script or program to run. Required; the file must exist when the task is created, and must be a file, not a folder. The path is literal, so wildcard characters such as `[` and `]` are ordinary characters. A relative path is replaced with the full path when the task is created. `.ps1` scripts run with `powershell.exe`; all other files run with `cmd.exe`. Both programs are named by their full path in the System32 folder, and `cmd.exe` runs the file as `/Q /S /C ""<Script>" <Parameters>"`, so a path that contains spaces stays whole. See the Notes in [New-OZOScheduledTask](New-OZOScheduledTask.md#notes). |
-| `Parameters` | Arguments added after the script path. |
+| `Parameters` | Arguments added after the script path. For a file run with `cmd.exe`, characters such as `&` and `|` in `Parameters` still separate commands, so `Parameters` must come only from the administrator who writes the definition. |
 | `Directory` | The working directory of the task. If it's empty or omitted, the folder that contains `Script` is used. |
 | `Disabled` | Whether the task is disabled when it's created. Allowed values are `true` and `false`. |
 | `Settings` | Task Scheduler settings. See [Settings](#settings). If omitted, the defaults in the "If Settings is omitted" column apply. |

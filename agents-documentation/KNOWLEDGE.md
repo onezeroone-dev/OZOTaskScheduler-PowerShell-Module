@@ -16,7 +16,10 @@ Labels: **Verified** (observed or tested, with evidence) | **Inferred**
   `pwsh -NoProfile -File .\Tests\Invoke-UnitTests.ps1` and
   `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Tests\Invoke-UnitTests.ps1`.
   The runner imports Pester 5.5+ explicitly (5.1 ships Pester 3.4; the
-  workstation has 6.2.0) and exits with the failed-test count. Add
+  workstation has 6.2.0). It exits 0 only when the whole run passed, otherwise with
+  max(1, failed tests + failed containers + failed blocks), so a test file that
+  fails to load fails the run (Contesta's M46, 2026-12-09); it warns about each
+  skipped test and refuses an elevated session (the OZO Lab runner model). Add
   `-Output Detailed` for every test name. **Verified** (2026-12-03, Pshelly).
 - **How the unit tests load the module:**
   `Tests/Support/Import-OZOTaskSchedulerUnderTest.ps1` strips only the
