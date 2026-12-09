@@ -135,3 +135,83 @@ The human chose each recommended option:
 - **Why:** accurate for every other case; spelling out the exception adds
   noise. The human left it to the consultant's judgement.
 - **Revisit if:** a user is confused by Export's behaviour under `Stop`.
+
+## 2026-12-08: Release 1.1.1 (patch)
+
+- **Decision:** version 1.1.1 (the human, from Pshelly's recommendation).
+- **Why:** R1-R5, MEDIUM-1 and L1 fix broken behaviour or harden it without
+  changing any public name, parameter, output shape or error behaviour; the
+  rest is notices, encoding and docs.
+
+## 2026-12-08: Require OZOLogger 1.2.1 or later, by GUID (H1)
+
+- **Decision:** `RequiredModules` pins OZOLogger by GUID
+  `bfac40de-f4c1-4607-b0e6-ebd1ce8ca9a3` with `ModuleVersion` 1.2.1, the
+  newest on the Gallery (the human: "pin to the most recent version as
+  minimum", after updating every OZO module on their machine).
+- **Alternatives:** a 1.0.2 floor (Pshelly's and the consultant's
+  recommendation: no host would stop importing); leave the bare name.
+- **Why:** a bare name loads any module called OZOLogger that comes first on
+  PSModulePath (Pshelly showed it in both editions); 1.2.x contains
+  OZOLogger's F3 (a failed event write no longer throws part-way).
+- **Consequence:** hosts with OZOLogger 1.1.0 or older must update it first,
+  across the signing-certificate change (README Installation,
+  `Documentation/Verified-Upgrade.md`).
+
+## 2026-12-08: Not adopting strict mode in 1.x yet
+
+- **Decision:** no `Set-StrictMode` in this cycle (Pshelly). See
+  KNOWLEDGE.md ("Strict mode is not safe here yet").
+- **Revisit:** a cycle of its own that audits every optional property read.
+
+## 2026-12-08: HIGH-1 and HIGH-2 are docs-only; the code parts are accepted risks
+
+- **Decision (the human):** move every example to an admin-only folder
+  (`C:\Program Files\Example\Scripts`) and document who may write the
+  script, its folders, the Directory and the JSON definition. No code
+  changes, ever: no ACL warning at validation, and Export keeps writing an
+  existing OutFile in place (keeping its permissions; a pre-created file or
+  a junction under an attacker-writable folder is the operator's to avoid).
+- **Alternatives:** an OZOLogger warning when those files are writable by
+  non-admins, and a link-safe Export write (PaulBlart's code fixes).
+- **Why (the human):** they're examples, and the audience is systems
+  engineers who should know the risks. The consultant agreed, noting that
+  examples get copied verbatim, which the docs change covers.
+- **Revisit if:** the module is aimed at a less expert audience, or a real
+  incident traces back to these paths.
+
+## 2026-12-08: cmd actions use `/S` and full System32 paths (MEDIUM-1, L1)
+
+- **Decision (the human, after before/after examples in both editions):**
+  cmd actions are stored as `/Q /S /C ""<Script>" <Parameters>"`, and both
+  executables by full path from `[Environment]::GetFolderPath("System")`,
+  checked live in the AD lab.
+- **Alternatives:** a literal `%SystemRoot%` (rejected: an AtLogon task runs
+  as the user, who could redefine the variable; inferred from the
+  SilentCleanup UAC-bypass precedent); deferring to 1.2.0.
+- **Compatibility:** tasks from 1.1.0 keep the old action until Set replaces
+  them; Get and Export read both forms. Tools that read task XML see the new
+  form (CHANGELOG).
+- **The CHANGELOG keeps the concrete `C:\My Scripts\t.bat` / `C:\My.bat`
+  example** (the human, 2026-12-09): it tells operators whether they're
+  affected.
+
+## 2026-12-08: L1, L2, L5, L6 in 1.1.1; L3 waits; L4 kept
+
+- **Decision (the human):** L1 (full paths), L2 (document RemoteSigned),
+  L5 (export-ignore and clean up the integration test) and L6 (wording) in
+  1.1.1. L3 (invisible failures) belongs to the 2.0.0 error redesign (D2).
+  L4 (any non-false string is true) stays for compatibility.
+
+## 2026-12-08: Verified-Upgrade pages in step, and free reuse of their code
+
+- **Decision (the human):** the shared source
+  (`~/Git/Orchestrator/claude/knowledge/verified-module-upgrade-public.md`)
+  is the superset: OZOTaskScheduler in the module list and
+  `$OZOModuleNames`, the unsigned 1.1.0 `.psd1` hash pin, the OZOLogger
+  1.2.1 example. All seven module repos carry the same page; only this
+  repo's copy adds "Before you upgrade OZOTaskScheduler".
+- **Licence grant (the human, on Lawra's suggestion):** "The code on this
+  page may be copied, changed and reused without restriction." stands above
+  the pasteable code in every copy, so organisations can build it into their
+  own tooling without GPL obligations.

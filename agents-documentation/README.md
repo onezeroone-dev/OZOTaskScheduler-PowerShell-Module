@@ -32,6 +32,17 @@ Approved plans go in `plans/` (create it when the first one arrives), named
   the JSON task definition reference.
 - [../CHANGELOG.md](../CHANGELOG.md): release history.
 
+## Contributors
+
+- **Consultant** (Claude): coordination, licence notices, the help fix and
+  handoffs (from 2026-12-03).
+- **Pshelly**: PowerShell code and the Pester suite (1.1.0, 1.1.1), AD lab
+  checks.
+- **Commela**: comments, help and documentation; this repo is her exemplar.
+- **Lawra**: licensing and privacy review (2026-12-05, 2026-12-08).
+- **PaulBlart**: security review (2026-12-08).
+- **Contesta**: test audit and mutation testing (2026-12-09).
+
 ## Project handoff rules
 
 - **This repo is the documentation exemplar.** Any change to a function,

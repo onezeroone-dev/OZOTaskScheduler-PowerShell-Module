@@ -1,4 +1,10 @@
 #Requires -RunAsAdministrator
+# Copyright (C) 2026 Andy Lievertz
+# This module is free software, released under the GNU General Public License,
+# version 2 only (GPL-2.0-only). It comes with no warranty, to the extent permitted
+# by law; see sections 11 and 12 of the licence:
+# https://www.gnu.org/licenses/old-licenses/gpl-2.0.html
+# SPDX-License-Identifier: GPL-2.0-only
 
 # CLASSES
 # OZOOnceDateTime class
@@ -12,11 +18,38 @@ Class OZOOnceDateTime {
     [String] $DateTime = $null
     # METHODS: Constructor method
     OZOOnceDateTime($OnceDateTime) {
-        # Set properties
-        $this.DateTime    = $OnceDateTime.DateTime
-        $this.RandomDelay = $OnceDateTime.RandomDelay
+        # Set properties; convert a UTC date to local time, and a RandomDelay that isn't a number to -1 so that Validates rejects it
+        $this.DateTime    = [OZOOnceDateTime]::ConvertToLocalTime($OnceDateTime.DateTime)
+        $this.RandomDelay = [OZOOnceDateTime]::ConvertToRandomDelay($OnceDateTime.RandomDelay)
         # Call Validates to set Valid
         $this.Valid = $this.Validates()
+    }
+    # METHODS: ConvertToLocalTime static method
+    Hidden static [Object] ConvertToLocalTime([Object]$Value) {
+        # Determine if Value is a UTC DateTime; PowerShell 7's ConvertFrom-Json turns ISO 8601 strings into DateTime objects, and a UTC one loses its Z as a string and is then read as local time
+        If ($Value -is [DateTime] -And $Value.Kind -eq [DateTimeKind]::Utc) {
+            # Value is a UTC DateTime; return the same moment in local time
+            return $Value.ToLocalTime()
+        }
+        # Return any other value unchanged
+        return $Value
+    }
+    # METHODS: ConvertToRandomDelay static method
+    Hidden static [Int32] ConvertToRandomDelay([Object]$Value) {
+        # Determine if Value is null
+        If ($null -eq $Value) {
+            # Value is null; a missing RandomDelay is 0, as in earlier versions
+            return 0
+        }
+        # Convert Value to a whole number of seconds, as assigning it to an Int32 property does
+        $Delay = $Value -As [Int32]
+        # Determine if Value couldn't be converted
+        If ($null -eq $Delay) {
+            # Value couldn't be converted; return -1, which is outside the allowed range, so that Validates rejects it instead of the constructor throwing
+            return -1
+        }
+        # Return
+        return $Delay
     }
     # METHODS: Validates method
     [Boolean] Validates() {
@@ -61,9 +94,9 @@ Class OZOSchedule {
     Hidden [System.Collections.Generic.List[String]] $Weekdays = @("Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday")
     # METHODS: Constructor method
     OZOSchedule($Schedule) {
-        # Set properties
-        $this.RandomDelay = $Schedule.RandomDelay
-        $this.StartTime   = $Schedule.StartTime
+        # Set properties; convert a RandomDelay that isn't a number to -1 so that Validates rejects it, and a UTC start time to local time
+        $this.RandomDelay = [OZOOnceDateTime]::ConvertToRandomDelay($Schedule.RandomDelay)
+        $this.StartTime   = [OZOOnceDateTime]::ConvertToLocalTime($Schedule.StartTime)
         $this.WeekDay     = $Schedule.WeekDay
         # Call Validates to set Valid
         $this.Valid = $this.Validates()
@@ -384,8 +417,13 @@ Class OZOTask {
                     }
                 # ElseIf determine if the action is a CMD executable
                 } ElseIf ($Action.Execute -match 'cmd\.exe$') {
-                    # Action is a CMD executable; match the script and parameters
-                    $ActionMatch = [Regex]::Match([String]$Action.Arguments, '/Q\s+/C\s+"(?<Script>[^"]+)"\s*(?<Parameters>.*)$')
+                    # Action is a CMD executable; match the script and parameters in the current format, /Q /S /C ""<Script>" <Parameters>"
+                    $ActionMatch = [Regex]::Match([String]$Action.Arguments, '^/Q\s+/S\s+/C\s+""(?<Script>[^"]+)" ?(?<Parameters>.*)"$')
+                    # Determine if the action doesn't match the current format
+                    If ($ActionMatch.Success -eq $false) {
+                        # Action doesn't match the current format; match the format of version 1.1.0 and earlier, /Q /C "<Script>" <Parameters>
+                        $ActionMatch = [Regex]::Match([String]$Action.Arguments, '/Q\s+/C\s+"(?<Script>[^"]+)"\s*(?<Parameters>.*)$')
+                    }
                     # Determine if the CMD action matches the expected format
                     If ($ActionMatch.Success) {
                         # CMD action matches the expected format
@@ -620,19 +658,21 @@ Class OZOTask {
         $ScheduledTaskParameters = @{}
         # Build the action, settings and triggers; the definition has already been validated
         ## ACTION PARAMETERS
+        # Get the System32 folder; the actions name powershell.exe and cmd.exe by full path, expanded now, so they depend neither on the search path nor on an environment variable that the task's account could change
+        [String] $SystemFolder = [Environment]::GetFolderPath("System")
         # Determine if the script is a PowerShell script
         If ([System.IO.Path]::GetExtension($this.Script) -eq ".ps1") {
             # Script is PowerShell; set action parameters for powershell.exe
             $ActionParameters = @{
-                Execute = 'powershell.exe'
+                Execute = (Join-Path -Path $SystemFolder -ChildPath "WindowsPowerShell\v1.0\powershell.exe")
                 Argument = ('-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy RemoteSigned -File "' + $this.Script + '" ' + $this.Parameters)
                 WorkingDirectory = $this.Directory
             }
         } Else {
-            # Script is not PowerShell; set action parameters for cmd.exe
+            # Script is not PowerShell; set action parameters for cmd.exe, with /S and the whole command in one pair of outer quotes, which are the only quotes cmd removes, so a script path with spaces stays whole even when Parameters holds quotes
             $ActionParameters = @{
-                Execute = "cmd.exe"
-                Argument = ('/Q /C "' + $this.Script + '" ' + $this.Parameters)
+                Execute = (Join-Path -Path $SystemFolder -ChildPath "cmd.exe")
+                Argument = ('/Q /S /C ""' + $this.Script + '" ' + $this.Parameters + '"')
                 WorkingDirectory = $this.Directory
             }
         }
@@ -846,6 +886,29 @@ Class OZOTask {
             return $_
         }
     }
+    # METHODS: WriteJsonFile method (path resolved against the caller's location)
+    Hidden [System.Management.Automation.ErrorRecord] WriteJsonFile([String]$Path,[String]$Json,[System.Management.Automation.PathIntrinsics]$PathIntrinsics) {
+        # Local variables
+        [String] $FullPath = $null
+        # Try to resolve the path literally, against the caller's location
+        Try {
+            # Resolve the path; the resolver returns the provider and drive through the reference variables
+            [System.Management.Automation.ProviderInfo] $Provider = $null
+            [System.Management.Automation.PSDriveInfo] $Drive = $null
+            $FullPath = $PathIntrinsics.GetUnresolvedProviderPathFromPSPath($Path, [ref]$Provider, [ref]$Drive)
+            # Determine if the path is outside the file system
+            If ($Provider.Name -ne "FileSystem") {
+                # Path is outside the file system, such as Variable:\; throw, so that nothing is written to a relative path in the process's folder
+                throw [System.ArgumentException]::new(("The path '" + $Path + "' is in the " + $Provider.Name + " provider; the JSON file must be written to the file system."), "Path")
+            }
+            # Success
+        } Catch {
+            # Failure, such as a drive that doesn't exist; return the error record so the calling function can write it once, as an ordinary error
+            return $_
+        }
+        # Write the file to the resolved path; returns null on success, or the error record of a failed write
+        return $this.WriteJsonFile($FullPath, $Json)
+    }
     # METHODS: UpdateTask method
     [Void] UpdateTask() {
         # Determine if no task with this name exists
@@ -888,7 +951,7 @@ Class OZOJsonTask {
                     $this.ConvertToBoolean($this.Json.Once,"Once"),
                     $this.Json.OnceDateTime,
                     $this.ConvertToBoolean($this.Json.Scheduled,"Scheduled"),
-                    $this.Json.Schedules
+                    $this.ConvertToScheduleArray($this.Json.Schedules)
                 )
             }
         }
@@ -909,6 +972,67 @@ Class OZOJsonTask {
         $this.ozoLogger.Write(($this.Json.Name + " " + $Key + " value '" + $Value + "' is not true or false; using " + [Boolean]$Value + "."),"Warning")
         # Return
         return [Boolean]$Value
+    }
+    # METHODS: ConvertToScheduleArray method
+    Hidden [Object[]] ConvertToScheduleArray([Object]$Schedules) {
+        # Determine if Schedules is null
+        If ($null -eq $Schedules) {
+            # Schedules is null; return an empty array
+            return @()
+        }
+        # Determine if Schedules is already an array
+        If ($Schedules -is [Array]) {
+            # Schedules is an array; return it unchanged
+            return $Schedules
+        }
+        # Determine if Schedules is the {"value":[...],"Count":n} wrapper that version 1.0.x of Export-OZOScheduledTask wrote in Windows PowerShell 5.1 for a single schedule
+        If (@($Schedules.PSObject.Properties.Name) -Contains "value" -And @($Schedules.PSObject.Properties.Name) -Contains "Count") {
+            # Schedules is the wrapper; return the schedules it holds
+            return @($Schedules.value)
+        }
+        # Schedules is a single schedule that isn't in a list; return it as a list of one
+        return @($Schedules)
+    }
+    # METHODS: ReadUtf8JsonFile method
+    Hidden [Object] ReadUtf8JsonFile([String]$JsonFile) {
+        # Try to read the file as UTF-8 when it has no byte order mark and holds non-ASCII bytes; Windows PowerShell 5.1's Get-Content reads such a file in the ANSI code page and garbles it
+        Try {
+            # Get the file
+            $JsonItem = Get-Item -LiteralPath $JsonFile -Force -ErrorAction Stop
+            # Determine if the item isn't a file
+            If ($JsonItem -IsNot [System.IO.FileInfo]) {
+                # Item isn't a file; return null so that the caller reads it with Get-Content, as earlier versions did
+                return $null
+            }
+            # Read the bytes
+            [Byte[]] $Bytes = [System.IO.File]::ReadAllBytes($JsonItem.FullName)
+            # Determine if the file starts with a UTF-8 or UTF-16 byte order mark
+            If (($Bytes.Length -ge 3 -And $Bytes[0] -eq 0xEF -And $Bytes[1] -eq 0xBB -And $Bytes[2] -eq 0xBF) -Or ($Bytes.Length -ge 2 -And (($Bytes[0] -eq 0xFF -And $Bytes[1] -eq 0xFE) -Or ($Bytes[0] -eq 0xFE -And $Bytes[1] -eq 0xFF)))) {
+                # File has a byte order mark; return null, because Get-Content reads it correctly in both editions
+                return $null
+            }
+            # Control variable
+            [Boolean] $NonAscii = $false
+            # Iterate over the bytes to find a non-ASCII byte
+            ForEach ($Byte in $Bytes) {
+                # Determine if the byte is outside ASCII
+                If ($Byte -gt 0x7F) {
+                    # Byte is outside ASCII; record it and stop looking
+                    $NonAscii = $true
+                    break
+                }
+            }
+            # Determine if every byte is ASCII
+            If ($NonAscii -eq $false) {
+                # Every byte is ASCII; return null, because Get-Content reads it the same in every encoding
+                return $null
+            }
+            # Success; return the text, decoded strictly so that bytes that aren't valid UTF-8 throw to Catch
+            return [System.Text.UTF8Encoding]::new($false, $true).GetString($Bytes)
+        } Catch {
+            # Failure; the file couldn't be read or isn't valid UTF-8, so return null and let the caller read it with Get-Content and report any error, as earlier versions did
+            return $null
+        }
     }
     # METHODS: ValidateConfiguration method
     Hidden [Boolean] ValidateConfiguration($JsonFile,$JsonString) {
@@ -932,8 +1056,16 @@ Class OZOJsonTask {
         Try {
             # Determine if JsonFile is not null or empty
             If ([String]::IsNullOrEmpty($JsonFile) -eq $false) {
-                # JsonFile is provided; read and convert it
-                $this.Json = (Get-Content -LiteralPath $JsonFile -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop)
+                # JsonFile is provided; try to read it as UTF-8 without a byte order mark
+                $Utf8Text = $this.ReadUtf8JsonFile($JsonFile)
+                # Determine if the file was read as UTF-8
+                If ($null -ne $Utf8Text) {
+                    # File was read as UTF-8; convert the text
+                    $this.Json = ($Utf8Text | ConvertFrom-Json -ErrorAction Stop)
+                } Else {
+                    # File wasn't read as UTF-8; read and convert it with Get-Content, as earlier versions did
+                    $this.Json = (Get-Content -LiteralPath $JsonFile -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop)
+                }
             # ElseIf determine if JsonString is not null or empty
             } ElseIf ([String]::IsNullOrEmpty($JsonString) -eq $false) {
                 # JsonString is provided; convert it
@@ -988,6 +1120,7 @@ Function Disable-OZOScheduledTask {
         .NOTES
         This function requires Administrator privileges. The task name is matched literally; wildcard characters aren't supported. The task can be in any Task Scheduler folder. If tasks with that name exist in more than one folder, the function logs an error and makes no change. Errors and warnings are written through OZOLogger; use -Verbose to see why the function made no change or failed.
     #>
+
     # Parameters
     [CmdletBinding(SupportsShouldProcess=$true)] Param (
         [Parameter(Mandatory=$true,HelpMessage="Specifies the name of the scheduled task to disable.")][String]$TaskName,
@@ -1045,6 +1178,7 @@ Function Enable-OZOScheduledTask {
         .NOTES
         This function requires Administrator privileges. The task name is matched literally; wildcard characters aren't supported. The task can be in any Task Scheduler folder. If tasks with that name exist in more than one folder, the function logs an error and makes no change. Errors and warnings are written through OZOLogger; use -Verbose to see why the function made no change or failed.
     #>
+
     # Parameters
     [CmdletBinding(SupportsShouldProcess=$true)] Param (
         [Parameter(Mandatory=$true,HelpMessage="Specifies the name of the scheduled task to enable.")][String] $TaskName,
@@ -1089,8 +1223,8 @@ Function Export-OZOScheduledTask {
         .PARAMETER Confirm
         Prompts you for confirmation before running the function.
         .EXAMPLE
-        Export-OZOScheduledTask -TaskName "Example Scheduled Task" -OutFile "C:\Temp\Example-Scheduled-Task.json"
-        This command writes the definition of the task named Example Scheduled Task to C:\Temp\Example-Scheduled-Task.json.
+        Export-OZOScheduledTask -TaskName "Example Scheduled Task" -OutFile "C:\Program Files\Example\Scripts\Example-Scheduled-Task.json"
+        This command writes the definition of the task named Example Scheduled Task to C:\Program Files\Example\Scripts\Example-Scheduled-Task.json.
         .INPUTS
         None
         .OUTPUTS
@@ -1098,8 +1232,9 @@ Function Export-OZOScheduledTask {
         .LINK
         https://github.com/onezeroone-dev/OZOTaskScheduler-PowerShell-Module/blob/main/Documentation/Export-OZOScheduledTask.md
         .NOTES
-        This function requires Administrator privileges. The task name is matched literally; wildcard characters aren't supported. The task can be in any Task Scheduler folder. If tasks with that name exist in more than one folder, the function logs an error and doesn't write a file. Errors and warnings are written through OZOLogger; use -Verbose to see why the function wrote no file. An error writing the file itself is an ordinary PowerShell error; the function also logs it through OZOLogger, and its verbose message reports the failure.
+        This function requires Administrator privileges. The task name is matched literally; wildcard characters aren't supported. The task can be in any Task Scheduler folder. If tasks with that name exist in more than one folder, the function logs an error and doesn't write a file. Errors and warnings are written through OZOLogger; use -Verbose to see why the function wrote no file. An error writing the file itself is an ordinary PowerShell error; the function also logs it through OZOLogger, and its verbose message reports the failure. An OutFile outside the file system, such as Variable:\Export.json, or on a drive that doesn't exist, is reported the same way, and no file is written.
     #>
+
     # Parameters
     [CmdletBinding(SupportsShouldProcess=$true)] Param (
         [Parameter(Mandatory=$true,HelpMessage="Specifies the path of the JSON file to write. An existing file is overwritten.")][String]$OutFile,
@@ -1134,8 +1269,8 @@ Function Export-OZOScheduledTask {
         }
         # Convert the definition to JSON; the depth covers Settings.IdleSettings
         [String] $Json = ($Task | ConvertTo-Json -Depth 5)
-        # Write the file; WriteJsonFile returns null on success, or the error record of a failed write
-        [System.Management.Automation.ErrorRecord] $WriteError = $ozoGetScheduledTask.WriteJsonFile($PSCmdlet.GetUnresolvedProviderPathFromPSPath($OutFile), $Json)
+        # Write the file; WriteJsonFile resolves OutFile against the current location and returns null on success, or the error record of a path that can't be used or a failed write
+        [System.Management.Automation.ErrorRecord] $WriteError = $ozoGetScheduledTask.WriteJsonFile($OutFile, $Json, $PSCmdlet.SessionState.Path)
         # Determine if the file was written
         If ($null -eq $WriteError) {
             # File was written; report the result
@@ -1177,6 +1312,7 @@ Function Get-OZOScheduledTask {
         .NOTES
         This function requires Administrator privileges. The task name is matched literally; wildcard characters aren't supported. The task can be in any Task Scheduler folder. If tasks with that name exist in more than one folder, the function logs an error and returns an object with only its Name property set. Errors and warnings are written through OZOLogger; use -Verbose to see when no single task with that name was found.
     #>
+
     # Parameters
     [CmdletBinding()] Param (
         [Parameter(Mandatory=$true,HelpMessage="Specifies the name of the scheduled task to get.")][String] $TaskName
@@ -1209,10 +1345,10 @@ Function New-OZOScheduledTask {
         .PARAMETER Confirm
         Prompts you for confirmation before running the function.
         .EXAMPLE
-        New-OZOScheduledTask -JsonFile "C:\Temp\OZOTaskScheduler-ScheduledTask-Example.json"
-        This command creates the task defined in C:\Temp\OZOTaskScheduler-ScheduledTask-Example.json.
+        New-OZOScheduledTask -JsonFile "C:\Program Files\Example\Scripts\OZOTaskScheduler-ScheduledTask-Example.json"
+        This command creates the task defined in C:\Program Files\Example\Scripts\OZOTaskScheduler-ScheduledTask-Example.json.
         .EXAMPLE
-        New-OZOScheduledTask -JsonString '{"Name":"Example Scheduled Task","Script":"C:\\Temp\\OZOTaskScheduler-ScheduledTask-Example.ps1","Parameters":"","Directory":"C:\\Temp","Disabled":true,"Settings":{"AllowDemandStart":true,"AllowHardTerminate":true,"AllowStartOnRemoteAppSession":true,"Compatibility":"Win8","DeleteExpiredTaskAfter":"PT0S","DisallowStartIfOnBatteries":false,"DontStopIfGoingOnBatteries":true,"ExecutionTimeLimit":"PT0S","Hidden":false,"IdleSettings":{"StopOnIdleEnd":false,"RestartOnIdle":false},"MultipleInstances":"IgnoreNew","Priority":"Normal","RunOnlyIfNetworkAvailable":false,"WakeToRun":false},"AtLogon":false,"AtReboot":true,"Once":true,"OnceDateTime":{"DateTime":"2099-12-31T09:00:00","RandomDelay":0},"Scheduled":true,"Schedules":[{"WeekDay":"Monday","StartTime":"8:00 AM","RandomDelay":0},{"WeekDay":"Wednesday","StartTime":"8:00 AM","RandomDelay":0},{"WeekDay":"Friday","StartTime":"8:00 AM","RandomDelay":0}]}'
+        New-OZOScheduledTask -JsonString '{"Name":"Example Scheduled Task","Script":"C:\\Program Files\\Example\\Scripts\\OZOTaskScheduler-ScheduledTask-Example.ps1","Parameters":"","Directory":"C:\\Program Files\\Example\\Scripts","Disabled":true,"Settings":{"AllowDemandStart":true,"AllowHardTerminate":true,"AllowStartOnRemoteAppSession":true,"Compatibility":"Win8","DeleteExpiredTaskAfter":"PT0S","DisallowStartIfOnBatteries":false,"DontStopIfGoingOnBatteries":true,"ExecutionTimeLimit":"PT0S","Hidden":false,"IdleSettings":{"StopOnIdleEnd":false,"RestartOnIdle":false},"MultipleInstances":"IgnoreNew","Priority":"Normal","RunOnlyIfNetworkAvailable":false,"WakeToRun":false},"AtLogon":false,"AtReboot":true,"Once":true,"OnceDateTime":{"DateTime":"2099-12-31T09:00:00","RandomDelay":0},"Scheduled":true,"Schedules":[{"WeekDay":"Monday","StartTime":"8:00 AM","RandomDelay":0},{"WeekDay":"Wednesday","StartTime":"8:00 AM","RandomDelay":0},{"WeekDay":"Friday","StartTime":"8:00 AM","RandomDelay":0}]}'
         This command creates the task defined in a compressed JSON string.
         .INPUTS
         None
@@ -1223,8 +1359,9 @@ Function New-OZOScheduledTask {
         .LINK
         https://github.com/onezeroone-dev/OZOTaskScheduler-PowerShell-Module/blob/main/Documentation/New-OZOScheduledTask.md
         .NOTES
-        This function requires Administrator privileges. The task name in the definition is matched literally. If a task with that name already exists in any Task Scheduler folder, the function makes no change. New tasks are created in the root folder. Errors and warnings are written through OZOLogger; use -Verbose to see why the function made no change or failed. Tasks with Scheduled, Once or AtReboot triggers run as SYSTEM. A task with only an AtLogon trigger is registered for the built-in Users group (S-1-5-32-545), so it runs as whichever user logs on, without elevated privileges. Unless Settings sets MultipleInstances, such a task uses Parallel, so each user who logs on gets a run, even while another user's run is still going.
+        This function requires Administrator privileges. The task name in the definition is matched literally. If a task with that name already exists in any Task Scheduler folder, the function makes no change. New tasks are created in the root folder. Only administrators should be able to change the script, its folders and the definition file; see about_OZOTaskDefinition. Errors and warnings are written through OZOLogger; use -Verbose to see why the function made no change or failed. Tasks with Scheduled, Once or AtReboot triggers run as SYSTEM. A task with only an AtLogon trigger is registered for the built-in Users group (S-1-5-32-545), so it runs as whichever user logs on, without elevated privileges. Unless Settings sets MultipleInstances, such a task uses Parallel, so each user who logs on gets a run, even while another user's run is still going.
     #>
+
     # Parameters
     [CmdletBinding(SupportsShouldProcess=$true)]Param (
         [Parameter(Mandatory=$true,HelpMessage="Specifies the path to a JSON file that defines the task.",ParameterSetName="JsonFile")][String]$JsonFile,
@@ -1290,6 +1427,7 @@ Function Remove-OZOScheduledTask {
         .NOTES
         This function requires Administrator privileges. The task name is matched literally; wildcard characters aren't supported. The task can be in any Task Scheduler folder. If tasks with that name exist in more than one folder, the function logs an error and makes no change. Errors and warnings are written through OZOLogger; use -Verbose to see why the function made no change or failed.
     #>
+
     # Parameters
     [CmdletBinding(SupportsShouldProcess=$true,ConfirmImpact="High")]Param (
         [Parameter(Mandatory=$true,HelpMessage="Specifies the name of the scheduled task to remove.")][String]$TaskName
@@ -1330,10 +1468,10 @@ Function Set-OZOScheduledTask {
         .PARAMETER Confirm
         Prompts you for confirmation before running the function.
         .EXAMPLE
-        Set-OZOScheduledTask -JsonFile "C:\Temp\OZOTaskScheduler-ScheduledTask-Example.json"
-        This command replaces the task named in C:\Temp\OZOTaskScheduler-ScheduledTask-Example.json with the definition in that file.
+        Set-OZOScheduledTask -JsonFile "C:\Program Files\Example\Scripts\OZOTaskScheduler-ScheduledTask-Example.json"
+        This command replaces the task named in C:\Program Files\Example\Scripts\OZOTaskScheduler-ScheduledTask-Example.json with the definition in that file.
         .EXAMPLE
-        Set-OZOScheduledTask -JsonString '{"Name":"Example Scheduled Task","Script":"C:\\Temp\\OZOTaskScheduler-ScheduledTask-Example.ps1","Parameters":"","Directory":"C:\\Temp","Disabled":true,"Settings":{"AllowDemandStart":true,"AllowHardTerminate":true,"AllowStartOnRemoteAppSession":true,"Compatibility":"Win8","DeleteExpiredTaskAfter":"PT0S","DisallowStartIfOnBatteries":false,"DontStopIfGoingOnBatteries":true,"ExecutionTimeLimit":"PT0S","Hidden":false,"IdleSettings":{"StopOnIdleEnd":false,"RestartOnIdle":false},"MultipleInstances":"IgnoreNew","Priority":"Normal","RunOnlyIfNetworkAvailable":false,"WakeToRun":false},"AtLogon":false,"AtReboot":true,"Once":true,"OnceDateTime":{"DateTime":"2099-12-31T09:00:00","RandomDelay":0},"Scheduled":true,"Schedules":[{"WeekDay":"Monday","StartTime":"8:00 AM","RandomDelay":0},{"WeekDay":"Wednesday","StartTime":"8:00 AM","RandomDelay":0},{"WeekDay":"Friday","StartTime":"8:00 AM","RandomDelay":0}]}'
+        Set-OZOScheduledTask -JsonString '{"Name":"Example Scheduled Task","Script":"C:\\Program Files\\Example\\Scripts\\OZOTaskScheduler-ScheduledTask-Example.ps1","Parameters":"","Directory":"C:\\Program Files\\Example\\Scripts","Disabled":true,"Settings":{"AllowDemandStart":true,"AllowHardTerminate":true,"AllowStartOnRemoteAppSession":true,"Compatibility":"Win8","DeleteExpiredTaskAfter":"PT0S","DisallowStartIfOnBatteries":false,"DontStopIfGoingOnBatteries":true,"ExecutionTimeLimit":"PT0S","Hidden":false,"IdleSettings":{"StopOnIdleEnd":false,"RestartOnIdle":false},"MultipleInstances":"IgnoreNew","Priority":"Normal","RunOnlyIfNetworkAvailable":false,"WakeToRun":false},"AtLogon":false,"AtReboot":true,"Once":true,"OnceDateTime":{"DateTime":"2099-12-31T09:00:00","RandomDelay":0},"Scheduled":true,"Schedules":[{"WeekDay":"Monday","StartTime":"8:00 AM","RandomDelay":0},{"WeekDay":"Wednesday","StartTime":"8:00 AM","RandomDelay":0},{"WeekDay":"Friday","StartTime":"8:00 AM","RandomDelay":0}]}'
         This command replaces the task named in a compressed JSON string with the definition in that string.
         .INPUTS
         None
@@ -1344,8 +1482,9 @@ Function Set-OZOScheduledTask {
         .LINK
         https://github.com/onezeroone-dev/OZOTaskScheduler-PowerShell-Module/blob/main/Documentation/Set-OZOScheduledTask.md
         .NOTES
-        This function requires Administrator privileges. The task name in the definition is matched literally, and the task can be in any Task Scheduler folder. If tasks with that name exist in more than one folder, the function logs an error and makes no change. Errors and warnings are written through OZOLogger; use -Verbose to see why the function made no change or failed. Tasks with Scheduled, Once or AtReboot triggers run as SYSTEM. A task with only an AtLogon trigger is registered for the built-in Users group (S-1-5-32-545), so it runs as whichever user logs on, without elevated privileges. Unless Settings sets MultipleInstances, such a task uses Parallel, so each user who logs on gets a run, even while another user's run is still going. An AtLogon task created by an earlier version of the module runs as the account that created it until this function replaces it.
+        This function requires Administrator privileges. The task name in the definition is matched literally, and the task can be in any Task Scheduler folder, including \Microsoft\Windows\. Only administrators should be able to change the script, its folders and the definition file; see about_OZOTaskDefinition. If tasks with that name exist in more than one folder, the function logs an error and makes no change. Errors and warnings are written through OZOLogger; use -Verbose to see why the function made no change or failed. Tasks with Scheduled, Once or AtReboot triggers run as SYSTEM. A task with only an AtLogon trigger is registered for the built-in Users group (S-1-5-32-545), so it runs as whichever user logs on, without elevated privileges. Unless Settings sets MultipleInstances, such a task uses Parallel, so each user who logs on gets a run, even while another user's run is still going. An AtLogon task created by an earlier version of the module runs as the account that created it until this function replaces it.
     #>
+
     # Parameters
     [CmdletBinding(SupportsShouldProcess=$true)]Param (
         [Parameter(Mandatory=$true,HelpMessage="Specifies the path to a JSON file that defines the task.",ParameterSetName="JsonFile")][String]$JsonFile,

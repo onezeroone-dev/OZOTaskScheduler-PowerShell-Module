@@ -1,76 +1,70 @@
 # Status: resume here
 
-Last handoff: 2026-12-03
+Last handoff: 2026-12-09
 
-Version **1.1.0** is ready on branch `pshelly/unit-tests-and-fixes` and is
-waiting for the human to open or review the pull request and squash-merge
-it. The branch carries the
-[unit-tests-and-fixes plan](plans/ozotaskscheduler-powershell-module-unit-tests-and-fixes-plan-1.md)
-and its follow-ups:
+The **1.1.1 cycle is finished on `development`** and ready for
+merge-release (PLAN M7 done, M8 next). The changes:
 
-- a Pester unit suite;
-- fixes for all 11 known bugs, the Critical wildcard-name bug C1, I1-I7, D1,
-  bug 9 (AtLogon-only tasks run as the user who logs on) and bug 9b (a
-  second user's AtLogon run is no longer skipped), each with a regression
-  test that failed on the old code;
-- PowerShell 7 support;
-- Commela's docs reviews after each change.
+- licence notices and a human-only Author;
+- the manifest re-encoded to UTF-8 with a BOM;
+- the help `.NOTES` fix;
+- Pshelly's fixes R1-R5;
+- OZOLogger required at 1.2.1 or later, by GUID;
+- PaulBlart's MEDIUM-1 (cmd `/S` quoting) and L1 (full System32 paths),
+  proven in the AD lab;
+- the HIGH-1 and HIGH-2 docs (examples moved off `C:\Temp`, plus a
+  security section);
+- Verified-Upgrade, and Lawra's README items.
 
-Per-bug status is in [KNOWLEDGE.md](KNOWLEDGE.md#code-bugs-status). The
-milestones are in [PLAN.md](PLAN.md): M1 to M5 are done and M6 (the
-release) is in progress.
-
-## Test results (2026-12-03, final code)
-
-- **Unit suite:** 152 passed, 0 failed, unelevated, in PowerShell 7.6.10 and
-  Windows PowerShell 5.1 (Pester 6.2.0). Run by the consultant after
-  Commela's last commit.
-- **Integration test:** passed in the OZO AD lab client under PowerShell
-  7.7.0 and Windows PowerShell 5.1.26100.9711. No leftover tasks.
-- **Lab proofs:**
-  - AtLogon-only tasks run as non-admin `CONTOSO\gkaplan`, unelevated.
-  - With two concurrent real logons (gkaplan, then `CONTOSO\bwalter`), both
-    users got overlapping runs. Before the bug 9b fix, the second user's run
-    was skipped (event 322).
-  - Set replaces a task in place, keeping its history and permissions.
-- **Static checks:** PSScriptAnalyzer clean with the repo settings; parser
-  clean; `Test-ModuleManifest` reports 1.1.0, Desktop and Core.
+Contesta's final run is **green and sound**: 208 passed in pwsh 7.6.10
+and in Windows PowerShell 5.1, PSScriptAnalyzer reported 0 findings, and
+43 of 46 mutants were killed (the 3 survivors are equivalent). The mutant
+record is in [KNOWLEDGE.md](KNOWLEDGE.md#contestas-mutation-record-2026-12-09-at-26e1024-and-2247556).
+Every item and its status is in KNOWLEDGE.md, "Version 1.1.1"; the
+decisions are in [DECISIONS.md](DECISIONS.md).
 
 ## Blocker
 
-None. The rest is the human's: merge, release, signing and publishing.
+None.
 
 ## Next steps
 
-1. **The human** reviews the pull request for `pshelly/unit-tests-and-fixes`
-   and squash-merges it. The consultant drafted the squash message in the
-   session; if it's lost, summarise the CHANGELOG 1.1.0 rows.
-2. **The human** creates the GitHub release 1.1.0 from `main`, signs the
-   module and publishes it to the PowerShell Gallery. Then mark PLAN M6
-   done, with the date and the Gallery version as evidence.
-3. **After the release:** delete the merged branch, and check that
-   `Install-Module OZOTaskScheduler -RequiredVersion 1.1.0` no longer pulls
-   in the `OZO` module.
-4. **Later, optional:**
-   - D3: a not-found name logs two errors. It's minor; see
-     [KNOWLEDGE.md](KNOWLEDGE.md#open-code-issues-found-by-commela-2026-12-03-d1-fixed).
-   - 2.0.0: real `Write-Error` that honours `-ErrorAction` (bug 4
-     follow-up, D2).
-   - A CI job for the unit suite.
-5. **Lab:** the Windows 11 client evaluation expires 2026-12-27, and the
-   human plans to rebuild the lab soon. Expired domain passwords (21 users)
-   should be fixed in the OZO-AD-Lab build; see the lab file. Lab
-   credentials come only from the write-up's Architecture page.
+1. **merge-release** (the `merge-release` skill). Version 1.1.1:
+   - set `ModuleVersion` to `'1.1.1'` in `OZOTaskScheduler/OZOTaskScheduler.psd1`
+     (it still reads 1.1.0);
+   - the CHANGELOG rows already say 1.1.1;
+   - the copyright year stays 2026.
+   Draft the squash message and the release notes for the human's
+   approval. The notes should cover R1-R5, MEDIUM-1, L1, the OZOLogger
+   1.2.1 requirement (update OZOLogger first, see Verified-Upgrade), and
+   the docs security section.
+2. **The human signs and publishes** with OZO-Publish-PowerShell 2.0.0.
+3. **Verify the release**, following
+   `~/Git/Orchestrator/claude/knowledge/powershell-gallery-publishing.md`
+   ("Checking a release after the human publishes"):
+   - Save-Module 1.1.1 into a fresh scratch folder;
+   - check that **both** `.psd1` and `.psm1` are Valid, signed by
+     `19427FB7...529D` and timestamped (the 1.1.0 `.psd1` slipped out
+     unsigned);
+   - check that RequiredModules shows OZOLogger 1.2.1 by GUID;
+   - run the independent Verified-Upgrade check.
+   Then update PLAN M8, the standards tracker and the global STATUS.
+4. **Optional, not blocking:** a live AtLogon task with the new action
+   format (only SYSTEM tasks ran in the lab; the format doesn't depend on
+   the principal, but that's inferred).
+5. **Later:** a 2.0.0 cycle for the error redesign (D2, L3), together
+   with OZOLogger's S1; strict mode (KNOWLEDGE.md); D3; a CI job (set a
+   non-UTC time zone, or three R3 tests skip).
 
 ## Done but unverified
 
+- Whether `Update-Module` from 1.1.0 (unsigned `.psd1`) to 1.1.1 raises a
+  publisher error. The docs make no claim; check it at step 3.
+- An AtLogon-only task with the new full-path action (step 4).
 - A user who logs on after another user's run has finished got a run even
-  before the bug 9b fix (inferred: `IgnoreNew` applies only while an
-  instance is running).
-- The `### Default (Default)` Syntax heading and the `WhatIf` example
-  outputs on the docs pages (carried over from the docs pass).
+  before the bug 9b fix (inferred, 2026-12-03).
 
 ## Open questions
 
 - Add a `windows-latest` GitHub Actions job for the unit suite?
-- When to plan 2.0.0 (error-stream redesign, D2)?
+- When to plan 2.0.0 (the error-stream redesign, D2 and L3)?

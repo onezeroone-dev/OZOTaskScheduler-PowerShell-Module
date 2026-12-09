@@ -1,5 +1,25 @@
 # Log
 
+## 2026-12-08/09: the 1.1.1 cycle
+
+- Agents: consultant, Pshelly, Commela, Lawra, PaulBlart, Contesta.
+- Licence notices, UTF-8 manifest and the help fix (consultant); R1-R5
+  fixed test-first (Pshelly); OZOLogger pinned to 1.2.1 by GUID (the human).
+- PaulBlart: HIGH-1/2 (`C:\Temp` examples) became docs-only by the human's
+  choice; MEDIUM-1 (cmd quoting) and L1 (full paths) fixed after
+  before/after examples, and proven in the AD lab with a decoy.
+- Verified-Upgrade synced to all seven module repos, with a free-reuse line.
+- Contesta: the runner hid a failed test file (M46), now fixed. Final run
+  green and sound, 208 passed in both editions; mutants in KNOWLEDGE.md.
+
+## 2026-12-07
+
+- Agents: consultant (Lawra and Commela findings recorded from other repos)
+- Recorded that 1.1.0 is released and on the Gallery (2026-12-06), the
+  human's decision that `Author` becomes human only, and Commela's
+  suspected stray "Parameters" in help. Queued for the PowerShell modules
+  pass; no code changed.
+
 ## 2026-12-03 (night): Follow-ups and release 1.1.0
 
 - Pshelly fixed D1 (Export reported success after a failed write) and bug 9
