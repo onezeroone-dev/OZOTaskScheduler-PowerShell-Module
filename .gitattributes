@@ -11,3 +11,4 @@ tests/ export-ignore
 CLAUDE.md export-ignore
 .gitignore export-ignore
 .gitattributes export-ignore
+ozotaskscheduler-test.ps1 export-ignore
