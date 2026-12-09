@@ -67,8 +67,12 @@ Describe "Module manifest" {
         $Exported = (Get-Module -Name OZOTaskScheduler).ExportedFunctions.Keys | Sort-Object
         $Exported | Should -Be ($script:Manifest.FunctionsToExport | Sort-Object)
     }
-    It "requires the OZOLogger module" {
-        $script:Manifest.RequiredModules | Should -Contain "OZOLogger"
+    It "requires the OZOLogger module by GUID, version 1.2.1 or later" {
+        $Required = @($script:Manifest.RequiredModules | Where-Object { $_ -is [Hashtable] -and $_.ModuleName -eq "OZOLogger" })
+        $Required.Count | Should -Be 1
+        $Required[0].GUID | Should -Be "bfac40de-f4c1-4607-b0e6-ebd1ce8ca9a3"
+        $Required[0].ModuleVersion | Should -Be "1.2.1"
+        @($script:Manifest.RequiredModules).Count | Should -Be 1
     }
     It "doesn't require the OZO module, which the code doesn't use" {
         $script:Manifest.RequiredModules | Should -Not -Contain "OZO"
