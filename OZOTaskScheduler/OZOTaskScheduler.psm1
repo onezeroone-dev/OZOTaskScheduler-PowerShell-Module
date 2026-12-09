@@ -994,6 +994,7 @@ Function Disable-OZOScheduledTask {
         .NOTES
         This function requires Administrator privileges. The task name is matched literally; wildcard characters aren't supported. The task can be in any Task Scheduler folder. If tasks with that name exist in more than one folder, the function logs an error and makes no change. Errors and warnings are written through OZOLogger; use -Verbose to see why the function made no change or failed.
     #>
+
     # Parameters
     [CmdletBinding(SupportsShouldProcess=$true)] Param (
         [Parameter(Mandatory=$true,HelpMessage="Specifies the name of the scheduled task to disable.")][String]$TaskName,
@@ -1051,6 +1052,7 @@ Function Enable-OZOScheduledTask {
         .NOTES
         This function requires Administrator privileges. The task name is matched literally; wildcard characters aren't supported. The task can be in any Task Scheduler folder. If tasks with that name exist in more than one folder, the function logs an error and makes no change. Errors and warnings are written through OZOLogger; use -Verbose to see why the function made no change or failed.
     #>
+
     # Parameters
     [CmdletBinding(SupportsShouldProcess=$true)] Param (
         [Parameter(Mandatory=$true,HelpMessage="Specifies the name of the scheduled task to enable.")][String] $TaskName,
@@ -1106,6 +1108,7 @@ Function Export-OZOScheduledTask {
         .NOTES
         This function requires Administrator privileges. The task name is matched literally; wildcard characters aren't supported. The task can be in any Task Scheduler folder. If tasks with that name exist in more than one folder, the function logs an error and doesn't write a file. Errors and warnings are written through OZOLogger; use -Verbose to see why the function wrote no file. An error writing the file itself is an ordinary PowerShell error; the function also logs it through OZOLogger, and its verbose message reports the failure.
     #>
+
     # Parameters
     [CmdletBinding(SupportsShouldProcess=$true)] Param (
         [Parameter(Mandatory=$true,HelpMessage="Specifies the path of the JSON file to write. An existing file is overwritten.")][String]$OutFile,
@@ -1183,6 +1186,7 @@ Function Get-OZOScheduledTask {
         .NOTES
         This function requires Administrator privileges. The task name is matched literally; wildcard characters aren't supported. The task can be in any Task Scheduler folder. If tasks with that name exist in more than one folder, the function logs an error and returns an object with only its Name property set. Errors and warnings are written through OZOLogger; use -Verbose to see when no single task with that name was found.
     #>
+
     # Parameters
     [CmdletBinding()] Param (
         [Parameter(Mandatory=$true,HelpMessage="Specifies the name of the scheduled task to get.")][String] $TaskName
@@ -1231,6 +1235,7 @@ Function New-OZOScheduledTask {
         .NOTES
         This function requires Administrator privileges. The task name in the definition is matched literally. If a task with that name already exists in any Task Scheduler folder, the function makes no change. New tasks are created in the root folder. Errors and warnings are written through OZOLogger; use -Verbose to see why the function made no change or failed. Tasks with Scheduled, Once or AtReboot triggers run as SYSTEM. A task with only an AtLogon trigger is registered for the built-in Users group (S-1-5-32-545), so it runs as whichever user logs on, without elevated privileges. Unless Settings sets MultipleInstances, such a task uses Parallel, so each user who logs on gets a run, even while another user's run is still going.
     #>
+
     # Parameters
     [CmdletBinding(SupportsShouldProcess=$true)]Param (
         [Parameter(Mandatory=$true,HelpMessage="Specifies the path to a JSON file that defines the task.",ParameterSetName="JsonFile")][String]$JsonFile,
@@ -1296,6 +1301,7 @@ Function Remove-OZOScheduledTask {
         .NOTES
         This function requires Administrator privileges. The task name is matched literally; wildcard characters aren't supported. The task can be in any Task Scheduler folder. If tasks with that name exist in more than one folder, the function logs an error and makes no change. Errors and warnings are written through OZOLogger; use -Verbose to see why the function made no change or failed.
     #>
+
     # Parameters
     [CmdletBinding(SupportsShouldProcess=$true,ConfirmImpact="High")]Param (
         [Parameter(Mandatory=$true,HelpMessage="Specifies the name of the scheduled task to remove.")][String]$TaskName
@@ -1352,6 +1358,7 @@ Function Set-OZOScheduledTask {
         .NOTES
         This function requires Administrator privileges. The task name in the definition is matched literally, and the task can be in any Task Scheduler folder. If tasks with that name exist in more than one folder, the function logs an error and makes no change. Errors and warnings are written through OZOLogger; use -Verbose to see why the function made no change or failed. Tasks with Scheduled, Once or AtReboot triggers run as SYSTEM. A task with only an AtLogon trigger is registered for the built-in Users group (S-1-5-32-545), so it runs as whichever user logs on, without elevated privileges. Unless Settings sets MultipleInstances, such a task uses Parallel, so each user who logs on gets a run, even while another user's run is still going. An AtLogon task created by an earlier version of the module runs as the account that created it until this function replaces it.
     #>
+
     # Parameters
     [CmdletBinding(SupportsShouldProcess=$true)]Param (
         [Parameter(Mandatory=$true,HelpMessage="Specifies the path to a JSON file that defines the task.",ParameterSetName="JsonFile")][String]$JsonFile,
