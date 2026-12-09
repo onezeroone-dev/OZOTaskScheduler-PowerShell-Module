@@ -417,8 +417,13 @@ Class OZOTask {
                     }
                 # ElseIf determine if the action is a CMD executable
                 } ElseIf ($Action.Execute -match 'cmd\.exe$') {
-                    # Action is a CMD executable; match the script and parameters
-                    $ActionMatch = [Regex]::Match([String]$Action.Arguments, '/Q\s+/C\s+"(?<Script>[^"]+)"\s*(?<Parameters>.*)$')
+                    # Action is a CMD executable; match the script and parameters in the current format, /Q /S /C ""<Script>" <Parameters>"
+                    $ActionMatch = [Regex]::Match([String]$Action.Arguments, '^/Q\s+/S\s+/C\s+""(?<Script>[^"]+)" ?(?<Parameters>.*)"$')
+                    # Determine if the action doesn't match the current format
+                    If ($ActionMatch.Success -eq $false) {
+                        # Action doesn't match the current format; match the format of version 1.1.0 and earlier, /Q /C "<Script>" <Parameters>
+                        $ActionMatch = [Regex]::Match([String]$Action.Arguments, '/Q\s+/C\s+"(?<Script>[^"]+)"\s*(?<Parameters>.*)$')
+                    }
                     # Determine if the CMD action matches the expected format
                     If ($ActionMatch.Success) {
                         # CMD action matches the expected format
@@ -653,19 +658,21 @@ Class OZOTask {
         $ScheduledTaskParameters = @{}
         # Build the action, settings and triggers; the definition has already been validated
         ## ACTION PARAMETERS
+        # Get the System32 folder; the actions name powershell.exe and cmd.exe by full path, expanded now, so they depend neither on the search path nor on an environment variable that the task's account could change
+        [String] $SystemFolder = [Environment]::GetFolderPath("System")
         # Determine if the script is a PowerShell script
         If ([System.IO.Path]::GetExtension($this.Script) -eq ".ps1") {
             # Script is PowerShell; set action parameters for powershell.exe
             $ActionParameters = @{
-                Execute = 'powershell.exe'
+                Execute = (Join-Path -Path $SystemFolder -ChildPath "WindowsPowerShell\v1.0\powershell.exe")
                 Argument = ('-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy RemoteSigned -File "' + $this.Script + '" ' + $this.Parameters)
                 WorkingDirectory = $this.Directory
             }
         } Else {
-            # Script is not PowerShell; set action parameters for cmd.exe
+            # Script is not PowerShell; set action parameters for cmd.exe, with /S and the whole command in one pair of outer quotes, which are the only quotes cmd removes, so a script path with spaces stays whole even when Parameters holds quotes
             $ActionParameters = @{
-                Execute = "cmd.exe"
-                Argument = ('/Q /C "' + $this.Script + '" ' + $this.Parameters)
+                Execute = (Join-Path -Path $SystemFolder -ChildPath "cmd.exe")
+                Argument = ('/Q /S /C ""' + $this.Script + '" ' + $this.Parameters + '"')
                 WorkingDirectory = $this.Directory
             }
         }

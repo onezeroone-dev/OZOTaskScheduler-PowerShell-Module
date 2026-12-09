@@ -37,6 +37,8 @@ Function Test-TaskRegistered {
 [String] $AtLogonWithScheduledConfigPath = (Join-Path -Path $TempDir -ChildPath "OZOTaskScheduler-Integration-AtLogonWithScheduled.json")
 [String] $AtLogonWithAtRebootConfigPath = (Join-Path -Path $TempDir -ChildPath "OZOTaskScheduler-Integration-AtLogonWithAtReboot.json")
 [String] $ExportPath = (Join-Path -Path $TempDir -ChildPath "OZOTaskScheduler-Integration-Export.json")
+# The files this test stages in the temporary directory; they are removed again at the end
+[String[]] $StagedFiles = @((Join-Path -Path $TempDir -ChildPath "OZOTaskScheduler-AtLogonTask-Example.ps1"),(Join-Path -Path $TempDir -ChildPath "OZOTaskScheduler-ScheduledTask-Example.ps1"),$ScheduledConfigPath,$AtLogonConfigPath,$OnceOnlyConfigPath,$InvalidSchedulesConfigPath,$NoTriggersConfigPath,$AtLogonWithScheduledConfigPath,$AtLogonWithAtRebootConfigPath,$ExportPath)
 # Compute a OnceDateTime value relative to today so the tests do not go stale as the example fixture's date passes
 [String] $FutureDateTime = (Get-Date).AddDays(21).ToString("yyyy-MM-ddTHH:mm:ss")
 
@@ -50,18 +52,21 @@ Try {
 	$ScheduledConfig = Get-Content -Path (Join-Path -Path $PSScriptRoot -ChildPath "Documentation\OZOTaskScheduler-ScheduledTask-Example.json") -Raw | ConvertFrom-Json
 	$ScheduledConfig.Name = $ScheduledTaskName
 	$ScheduledConfig.Script = (Join-Path -Path $TempDir -ChildPath "OZOTaskScheduler-ScheduledTask-Example.ps1")
+	$ScheduledConfig.Directory = $TempDir
 	$ScheduledConfig.OnceDateTime.DateTime = $FutureDateTime
 	$ScheduledConfig | ConvertTo-Json -Depth 5 | Set-Content -Path $ScheduledConfigPath
 
 	$AtLogonConfig = Get-Content -Path (Join-Path -Path $PSScriptRoot -ChildPath "Documentation\OZOTaskScheduler-AtLogonTask-Example.json") -Raw | ConvertFrom-Json
 	$AtLogonConfig.Name = $AtLogonTaskName
 	$AtLogonConfig.Script = (Join-Path -Path $TempDir -ChildPath "OZOTaskScheduler-AtLogonTask-Example.ps1")
+	$AtLogonConfig.Directory = $TempDir
 	$AtLogonConfig | ConvertTo-Json -Depth 5 | Set-Content -Path $AtLogonConfigPath
 
 	# A Once-only configuration with no Scheduled or AtReboot triggers
 	$OnceOnlyConfig = Get-Content -Path (Join-Path -Path $PSScriptRoot -ChildPath "Documentation\OZOTaskScheduler-ScheduledTask-Example.json") -Raw | ConvertFrom-Json
 	$OnceOnlyConfig.Name = $OnceOnlyTaskName
 	$OnceOnlyConfig.Script = (Join-Path -Path $TempDir -ChildPath "OZOTaskScheduler-ScheduledTask-Example.ps1")
+	$OnceOnlyConfig.Directory = $TempDir
 	$OnceOnlyConfig.OnceDateTime.DateTime = $FutureDateTime
 	$OnceOnlyConfig.Scheduled = $false
 	$OnceOnlyConfig.Schedules = @()
@@ -72,6 +77,7 @@ Try {
 	$InvalidSchedulesConfig = Get-Content -Path (Join-Path -Path $PSScriptRoot -ChildPath "Documentation\OZOTaskScheduler-ScheduledTask-Example.json") -Raw | ConvertFrom-Json
 	$InvalidSchedulesConfig.Name = $InvalidSchedulesTaskName
 	$InvalidSchedulesConfig.Script = (Join-Path -Path $TempDir -ChildPath "OZOTaskScheduler-ScheduledTask-Example.ps1")
+	$InvalidSchedulesConfig.Directory = $TempDir
 	$InvalidSchedulesConfig.Schedules = @()
 	$InvalidSchedulesConfig.Once = $false
 	$InvalidSchedulesConfig.AtReboot = $false
@@ -81,6 +87,7 @@ Try {
 	$NoTriggersConfig = Get-Content -Path (Join-Path -Path $PSScriptRoot -ChildPath "Documentation\OZOTaskScheduler-ScheduledTask-Example.json") -Raw | ConvertFrom-Json
 	$NoTriggersConfig.Name = $NoTriggersTaskName
 	$NoTriggersConfig.Script = (Join-Path -Path $TempDir -ChildPath "OZOTaskScheduler-ScheduledTask-Example.ps1")
+	$NoTriggersConfig.Directory = $TempDir
 	$NoTriggersConfig.Scheduled = $false
 	$NoTriggersConfig.Schedules = @()
 	$NoTriggersConfig.Once = $false
@@ -92,6 +99,7 @@ Try {
 	$AtLogonWithScheduledConfig = Get-Content -Path (Join-Path -Path $PSScriptRoot -ChildPath "Documentation\OZOTaskScheduler-ScheduledTask-Example.json") -Raw | ConvertFrom-Json
 	$AtLogonWithScheduledConfig.Name = $AtLogonWithScheduledTaskName
 	$AtLogonWithScheduledConfig.Script = (Join-Path -Path $TempDir -ChildPath "OZOTaskScheduler-ScheduledTask-Example.ps1")
+	$AtLogonWithScheduledConfig.Directory = $TempDir
 	$AtLogonWithScheduledConfig.AtLogon = $true
 	$AtLogonWithScheduledConfig.Once = $false
 	$AtLogonWithScheduledConfig.AtReboot = $false
@@ -101,6 +109,7 @@ Try {
 	$AtLogonWithAtRebootConfig = Get-Content -Path (Join-Path -Path $PSScriptRoot -ChildPath "Documentation\OZOTaskScheduler-ScheduledTask-Example.json") -Raw | ConvertFrom-Json
 	$AtLogonWithAtRebootConfig.Name = $AtLogonWithAtRebootTaskName
 	$AtLogonWithAtRebootConfig.Script = (Join-Path -Path $TempDir -ChildPath "OZOTaskScheduler-ScheduledTask-Example.ps1")
+	$AtLogonWithAtRebootConfig.Directory = $TempDir
 	$AtLogonWithAtRebootConfig.AtLogon = $true
 	$AtLogonWithAtRebootConfig.AtReboot = $true
 	$AtLogonWithAtRebootConfig.Once = $false
@@ -134,6 +143,8 @@ Try {
 	Assert-Condition -Condition ($NativeTask.Settings.IdleSettings.StopOnIdleEnd -eq $false) -Message "New-OZOScheduledTask did not apply Settings.IdleSettings.StopOnIdleEnd."
 	Assert-Condition -Condition ($NativeTask.Settings.MultipleInstances -eq "IgnoreNew") -Message "New-OZOScheduledTask did not apply Settings.MultipleInstances."
 	Assert-Condition -Condition ($NativeTask.Settings.Priority -eq 7) -Message "New-OZOScheduledTask did not apply Settings.Priority."
+	# Verify the action names Windows PowerShell by its full System32 path
+	Assert-Condition -Condition ($NativeTask.Actions[0].Execute -eq (Join-Path -Path ([Environment]::GetFolderPath("System")) -ChildPath "WindowsPowerShell\v1.0\powershell.exe")) -Message "New-OZOScheduledTask did not name powershell.exe by its full System32 path."
 
 	# Verify the weekly Schedules were each created as a separate trigger
 	$WeeklyTriggers = @($NativeTask.Triggers | Where-Object { $_.CimClass.CimClassName -eq "MSFT_TaskWeeklyTrigger" })
@@ -236,6 +247,12 @@ Try {
 	ForEach ($TaskName in $AllTestTaskNames) {
 		If (Test-TaskRegistered -TaskName $TaskName) {
 			Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+		}
+	}
+	# Remove the files this test staged; the temporary directory itself is left, because it may have existed before
+	ForEach ($StagedFile in $StagedFiles) {
+		If (Test-Path -LiteralPath $StagedFile) {
+			Remove-Item -LiteralPath $StagedFile -Force -ErrorAction SilentlyContinue
 		}
 	}
 }
