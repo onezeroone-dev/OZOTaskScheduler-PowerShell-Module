@@ -1,5 +1,15 @@
 # Log
 
+## 2026-12-09: 1.1.1 on the Gallery, verified
+
+- Agents: consultant.
+- The human published 1.1.1 with OZO-Publish-PowerShell 2.0.0. Tool
+  `-VerifyOnly` (5.1): "Verified", with the GitHub archive (25 files), the
+  Gallery package and the tag matching; exit 0. Independent check (the
+  v1.1.1 Verified-Upgrade step 1 code, Save-Module into a fresh folder, 5.1):
+  all 8 files Pass, OZOTaskScheduler and OZOLogger 1.2.1 `.psd1` and `.psm1`
+  Valid and timestamped. The folder was deleted afterwards.
+
 ## 2026-12-09: Release v1.1.1
 
 - Squash-merged PR #5 into `main` (`6901a13`); GitHub release

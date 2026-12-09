@@ -2,10 +2,12 @@
 
 Last handoff: 2026-12-09
 
-**Version 1.1.1 is released on GitHub** (PR #5, release
+**Version 1.1.1 is on the PowerShell Gallery, fully signed, and verified**
+(2026-12-09): PR #5, release
 [v1.1.1](https://github.com/onezeroone-dev/OZOTaskScheduler-PowerShell-Module/releases/tag/v1.1.1),
-2026-12-09) and waits for the human to publish it to the PowerShell
-Gallery (PLAN M8; step 1 below is done, steps 2-3 remain). The changes:
+published by the human with OZO-Publish-PowerShell 2.0.0, and verified by
+the consultant (PLAN M8; evidence in LOG.md). The cycle is closed; steps
+1-3 below are done. The changes:
 
 - licence notices and a human-only Author;
 - the manifest re-encoded to UTF-8 with a BOM;
@@ -40,8 +42,8 @@ None.
    approval. The notes should cover R1-R5, MEDIUM-1, L1, the OZOLogger
    1.2.1 requirement (update OZOLogger first, see Verified-Upgrade), and
    the docs security section.
-2. **The human signs and publishes** with OZO-Publish-PowerShell 2.0.0.
-3. **Verify the release**, following
+2. **Done 2026-12-09:** the human signed and published with OZO-Publish-PowerShell 2.0.0.
+3. **Done 2026-12-09:** verified the release, following
    `~/Git/Orchestrator/claude/knowledge/powershell-gallery-publishing.md`
    ("Checking a release after the human publishes"):
    - Save-Module 1.1.1 into a fresh scratch folder;

@@ -41,9 +41,12 @@ Legend: `[x]` done | `[~]` in progress | `[ ]` pending | `[-]` dropped
   green and sound, 208 passed in pwsh 7 and 5.1, 43 of 46 mutants killed
   (3 equivalent); the AD lab check of the new actions and the integration
   test passed in 5.1 and 7 (KNOWLEDGE.md).
-- [ ] **M8: Release 1.1.1**: merge-release; the human signs and publishes
-  with OZO-Publish-PowerShell 2.0.0; the consultant verifies (both files
-  signed; the Gallery's 1.1.0 `.psd1` was unsigned).
+- [x] **M8: Release 1.1.1**: merged (PR #5) and released (GitHub v1.1.1)
+  2026-12-09; the human signed and published it with OZO-Publish-PowerShell
+  2.0.0. Verified 2026-12-09 by the consultant: the tool's `-VerifyOnly`
+  passed, and the independent Verified-Upgrade check gave Pass for every
+  file, with both the `.psd1` and the `.psm1` Valid, signed by `19427FB7...529D`
+  and timestamped, and RequiredModules OZOLogger 1.2.1 by GUID.
 
 ## Plan variants
 
