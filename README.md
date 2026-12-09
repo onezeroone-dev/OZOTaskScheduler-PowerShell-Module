@@ -109,8 +109,14 @@ See [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 
-This module is licensed under the [GNU General Public License (GPL) version 2.0](LICENSE).
+Copyright (C) 2026 Andy Lievertz.
+
+This module is free software, released under the [GNU General Public License, version 2 only (GPL-2.0-only)](LICENSE). It comes with no warranty, to the extent permitted by law; see sections 11 and 12 of the licence.
+
+## Security
+
+To report a security problem, see [SECURITY.md](SECURITY.md).
 
 ## Acknowledgements
 
-Special thanks to my employer, [Sonic Healthcare USA](https://sonichealthcareusa.com), who supports the growth of my PowerShell skillset and enables me to contribute portions of my work product to the PowerShell community. Thanks also to GitHub Copilot (Claude Sonnet 5), a co-author of this module, for pairing on design reviews, the `Once`/`Settings` feature work, `GetExistingTask()`, and the integration test suite.
+Special thanks to my employer, [Sonic Healthcare USA](https://sonichealthcareusa.com), who supports the growth of my PowerShell skillset and enables me to contribute portions of my work product to the PowerShell community. Thanks also to GitHub Copilot (Claude Sonnet 5), which assisted with this module by pairing on design reviews, the `Once`/`Settings` feature work, `GetExistingTask()`, and the integration test suite.

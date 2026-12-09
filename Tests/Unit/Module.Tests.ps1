@@ -18,14 +18,32 @@ Describe "Module files" {
         $null = [System.Management.Automation.Language.Parser]::ParseFile($script:Psm1Path, [ref]$Tokens, [ref]$ParseErrors)
         $ParseErrors | Should -BeNullOrEmpty
     }
-    It "keeps the .psd1 encoded as UTF-16 LE with a byte order mark" {
+    It "keeps the .psd1 encoded as UTF-8 with a byte order mark" {
         $Bytes = [System.IO.File]::ReadAllBytes($script:Psd1Path)
-        $Bytes[0] | Should -Be 0xFF
-        $Bytes[1] | Should -Be 0xFE
+        $Bytes[0] | Should -Be 0xEF
+        $Bytes[1] | Should -Be 0xBB
+        $Bytes[2] | Should -Be 0xBF
+        @($Bytes | Where-Object { $_ -eq 0 }).Count | Should -Be 0
     }
-    It "keeps the .psm1 as ASCII" {
-        $Bytes = [System.IO.File]::ReadAllBytes($script:Psm1Path)
-        @($Bytes | Where-Object { $_ -gt 127 }).Count | Should -Be 0
+    It "keeps the .psd1 and .psm1 content ASCII after any byte order mark" {
+        ForEach ($Path in @($script:Psd1Path, $script:Psm1Path)) {
+            $Bytes = [System.IO.File]::ReadAllBytes($Path)
+            $Start = 0
+            If ($Bytes.Count -ge 3 -and $Bytes[0] -eq 0xEF -and $Bytes[1] -eq 0xBB -and $Bytes[2] -eq 0xBF) { $Start = 3 }
+            @($Bytes[$Start..($Bytes.Count - 1)] | Where-Object { $_ -gt 127 }).Count | Should -Be 0 -Because $Path
+        }
+    }
+    It "carries the GPL-2.0-only notice and SPDX identifier right after the #Requires line" {
+        $Head = @(Get-Content -LiteralPath $script:Psm1Path -TotalCount 7)
+        $Head[1] | Should -Match '^# Copyright \(C\) 2026(-\d{4})? Andy Lievertz$'
+        ($Head -join "`n") | Should -Match 'version 2 only \(GPL-2\.0-only\)'
+        $Head[6] | Should -BeExactly '# SPDX-License-Identifier: GPL-2.0-only'
+    }
+    It "ships a copy of the repository LICENSE in the module folder" {
+        $ModuleLicense = Join-Path -Path $script:ModuleFolder -ChildPath "LICENSE"
+        $RootLicense = Join-Path -Path $script:ModuleFolder -ChildPath "..\LICENSE"
+        Test-Path -LiteralPath $ModuleLicense -PathType Leaf | Should -BeTrue
+        (Get-FileHash -LiteralPath $ModuleLicense).Hash | Should -Be (Get-FileHash -LiteralPath $RootLicense).Hash
     }
     It "has no trailing whitespace in the .psm1" {
         @(Get-Content -LiteralPath $script:Psm1Path | Where-Object { $_ -match '[ \t]+$' }).Count | Should -Be 0
@@ -59,6 +77,13 @@ Describe "Module manifest" {
         $script:Manifest.CompatiblePSEditions | Should -Contain "Desktop"
         $script:Manifest.CompatiblePSEditions | Should -Contain "Core"
         $script:Manifest.PowerShellVersion | Should -Be "5.1"
+    }
+    It "states the copyright holder and GPL-2.0-only" {
+        $script:Manifest.Copyright | Should -Match '^Copyright \(C\) 2026(-\d{4})? Andy Lievertz\.'
+        $script:Manifest.Copyright | Should -Match 'GNU General Public License, version 2 only \(GPL-2\.0-only\)'
+    }
+    It "names only the human as Author" {
+        $script:Manifest.Author | Should -BeExactly 'Andy Lievertz <alievertz@onezeroone.dev>'
     }
     It "uses OZOTaskScheduler.psm1 as the root module" {
         $script:Manifest.RootModule | Should -Be "OZOTaskScheduler.psm1"
