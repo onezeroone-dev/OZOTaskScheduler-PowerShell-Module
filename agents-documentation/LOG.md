@@ -1,5 +1,16 @@
 # Log
 
+## 2026-12-08/09: the 1.1.1 cycle
+
+- Agents: consultant, Pshelly, Commela, Lawra, PaulBlart, Contesta.
+- Licence notices, UTF-8 manifest and the help fix (consultant); R1-R5
+  fixed test-first (Pshelly); OZOLogger pinned to 1.2.1 by GUID (the human).
+- PaulBlart: HIGH-1/2 (`C:\Temp` examples) became docs-only by the human's
+  choice; MEDIUM-1 (cmd quoting) and L1 (full paths) fixed after
+  before/after examples, and proven in the AD lab with a decoy.
+- Verified-Upgrade synced to all seven module repos, with a free-reuse line.
+- Contesta: the runner hid a failed test file (M46), now fixed. Final run
+  green and sound, 208 passed in both editions; mutants in KNOWLEDGE.md.
 
 ## 2026-12-07
 

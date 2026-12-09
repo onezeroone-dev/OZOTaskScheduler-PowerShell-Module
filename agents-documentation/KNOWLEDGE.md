@@ -6,12 +6,15 @@ Labels: **Verified** (observed or tested, with evidence) | **Inferred**
 ## Environment and commands
 
 - **Integration test:** `.\ozotaskscheduler-test.ps1` from the repo root, in
-  an elevated Windows PowerShell 5.1 session with the `OZOLogger`
-  module installed. It imports the module from the repo's
-  `OZOTaskScheduler` folder, creates and removes real tasks named
-  `OZOTaskScheduler Integration*`, and leaves staged files in
-  `%SYSTEMDRIVE%\Temp`. Run it on a test machine, not the host. **Verified**
-  (2026-12-03).
+  an elevated Windows PowerShell 5.1 (or pwsh 7) session with OZOLogger
+  1.2.1 or later installed (the manifest requires it). It imports the module
+  from the repo's `OZOTaskScheduler` folder, creates and removes real tasks
+  named `OZOTaskScheduler Integration*`, stages files in
+  `%SYSTEMDRIVE%\Temp` and removes them in `Finally` (L5, since 1.1.1; the
+  folder itself stays). It overrides `Script` and `Directory` from the
+  example JSON with that folder. It's export-ignored, so it isn't in release
+  archives. Run it on a test machine, not the host. **Verified** (2026-12-09,
+  Pshelly, AD lab client, 5.1 and 7: passed, `C:\Temp` empty afterwards).
 - **Unit tests:** from the repo root, unelevated, in both editions:
   `pwsh -NoProfile -File .\Tests\Invoke-UnitTests.ps1` and
   `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Tests\Invoke-UnitTests.ps1`.
@@ -75,9 +78,25 @@ Labels: **Verified** (observed or tested, with evidence) | **Inferred**
   blocks `Import-Module` unelevated. To check `Get-Help`, parse the .psm1
   with `[System.Management.Automation.Language.Parser]::ParseFile` and
   define only the function ASTs. **Verified** (2026-12-03, Commela).
-- **Encodings:** `OZOTaskScheduler.psd1` is UTF-16 LE with a BOM; the other
-  text files are ASCII with CRLF line endings. Keep them that way.
-  **Verified** (2026-12-03).
+- **Encodings:** `OZOTaskScheduler.psd1` is UTF-8 with a BOM (since
+  1.1.1; it was UTF-16 LE, family decision 2026-12-07); the other text files
+  are ASCII. All text files are CRLF on disk and LF in the index
+  (`.gitattributes`); check with `git ls-files --eol` after any scripted
+  edit (expect only `i/lf w/crlf`). `Module.Tests.ps1` pins the encoding.
+  **Verified** (2026-12-08).
+- **Live check of task actions** (how MEDIUM-1 was proven): plant a decoy
+  (`C:\Lab.cmd`) beside a spaced folder (`C:\Lab Scripts\real.cmd`), register
+  with Parameters `"x y"`, `Start-ScheduledTask`, and read which marker file
+  appeared. Procedure and runner in `~/Git/Orchestrator/claude/labs/ozo-ad-lab.md`,
+  "OZOTaskScheduler 1.1.1 check". A local unit test now does the same with
+  real `cmd.exe` through `ProcessStartInfo`. **Verified** (2026-12-09).
+- **Strict mode is not safe here yet.** With `Set-StrictMode -Version
+  Latest`, 132 of 163 tests failed in both editions: CIM boot and logon
+  triggers have no `RandomDelay` property (`PopulateFromTask` reads
+  `$Trigger.RandomDelay`), and many optional JSON keys are read directly.
+  Strict mode at the top of a .psm1 does reach class methods. Adopting it
+  is a cycle of its own (audit every optional property read). **Verified**
+  (2026-12-08, Pshelly, scratch copy).
 
 ## Code bugs: status
 
@@ -117,6 +136,96 @@ value. **Verified** against Microsoft Learn (TaskSettings.DeleteExpiredTaskAfter
 | I5 | Export encoding differs by edition; implicit JSON depth | Fixed (commit 10) |
 | I6 | `Validates()` runs twice, so warnings are logged twice | Fixed (commit 9) |
 | I7 | 5.1: Export writes a single schedule as `{"value":[...],"Count":1}` | Fixed (commit 10) |
+
+### Version 1.1.1 (2026-12-08/09)
+
+Found by Pshelly (R1-R5), PaulBlart (MEDIUM-1, L1-L6) and the consultant
+(help). Each fix's tests were committed failing first; they're in
+`Tests/Unit/Regression.Tests.ps1` (Describes `R1:`-`R5:`, `MEDIUM-1:`,
+`L1:`) and `Module.Tests.ps1` (help, manifest, licence).
+
+| Item | Summary | Status |
+|---|---|---|
+| Help | Every function's `.NOTES` ended with a stray "Parameters" (the `# Parameters` comment right after `#>`) | Fixed: blank line after each `#>` |
+| R1 | A non-numeric `RandomDelay` threw a terminating `SetValueInvocationException` | Fixed: converts to -1 and Validates rejects it (bad schedule skipped, bad Once rejected, logged). `""` gives 0 and `"30.6"` gives 31, as 1.1.0 did (pinned) |
+| R2 | `Schedules` as a single object, or the 1.0.x 5.1 export form `{"value":[...],"Count":1}`, crashed the import | Fixed: hidden `ConvertToScheduleArray()` |
+| R3 | pwsh 7: a UTC (`...Z`) OnceDateTime or StartTime was registered shifted by the UTC offset | Fixed: UTC-kind DateTimes converted to local first. Tests skip if the machine's zone is UTC |
+| R4 | 5.1: a `-JsonFile` in UTF-8 without a BOM was read as ANSI | Fixed: hidden `ReadUtf8JsonFile()` decodes strictly only for no-BOM, non-ASCII, valid UTF-8; everything else reads as before |
+| R5 | Export to a missing drive threw a statement-terminating error; `-OutFile Variable:\x.json` wrote to the working folder and reported success | Fixed: path resolved inside the method's Try, non-FileSystem providers refused; one ordinary error |
+| MEDIUM-1 | cmd action `/Q /C "<Script>" <Parameters>`: quotes in Parameters made cmd split a spaced Script path, running e.g. a planted `C:\My.bat` | Fixed: `/Q /S /C ""<Script>" <Parameters>"`; the reader accepts both forms. Proven in the AD lab (old form ran the decoy, new form didn't) |
+| L1 | Execute was the bare `powershell.exe` / `cmd.exe` | Changed: full System32 path from `[Environment]::GetFolderPath("System")`, expanded at registration (not `%SystemRoot%`, which a user could redefine for an AtLogon task; inferred from the SilentCleanup precedent) |
+| L2 | `-ExecutionPolicy RemoteSigned` overrides a stricter non-GPO policy | Documented |
+| L3 | Failures invisible to non-interactive callers | Open: the 2.0.0 error redesign (D2) |
+| L4 | Any string other than true/false reads as true | Kept for compatibility (logged warning) |
+| L5 | Integration test shipped in archives and left scripts in `C:\Temp` | Fixed: export-ignored; cleans up |
+| L6 | Verified-Upgrade wording on signing | Fixed |
+| HIGH-1, HIGH-2 | Examples put SYSTEM-task scripts and JSON in `C:\Temp` (user-writable); JSON fully trusted; Export overwrites an existing OutFile in place | Docs only (the human, 2026-12-08): examples moved to `C:\Program Files\Example\Scripts`, "Securing the files a task uses" in about_OZOTaskDefinition. The code parts are accepted risks (DECISIONS.md) |
+
+Still not fixed (minor, Pshelly 2026-12-08): D3 below; `Directory` isn't
+validated; `"Settings": ""` is accepted silently; in pwsh 7 a bare-string
+`OnceDateTime` works through the DateTime ETS property while 5.1 rejects it
+(outside the schema); cmd still treats `&` and `|` in Parameters as
+separators (documented: Parameters must come from the administrator).
+
+### Contesta's mutation record (2026-12-09, at `26e1024` and `2247556`)
+
+Harness: scratch copies, each mutant run in fresh pwsh 7 and 5.1 child
+processes; the scratchpad doesn't last, so rebuild from this table.
+Counts are failed tests (7 / 5.1). Verdict at the final run: **Green and
+sound**, 208 passed in both editions, PSScriptAnalyzer 0 findings.
+
+| ID | Mutation | Failed (7 / 5.1) | Result |
+|---|---|---|---|
+| M01 | R1: ConvertToRandomDelay returns 0, not -1, for a non-number | 4 / 4 | killed |
+| M02 | R1: a missing RandomDelay gives 7, not 0 | 1 / 1 | killed |
+| M03 | R1: OZOSchedule constructor takes the raw value (old code) | 2 / 2 | killed |
+| M04 | R1: OZOOnceDateTime constructor takes the raw value (old code) | 2 / 2 | killed |
+| M05 | R2: `{value,Count}` branch disabled | 1 / 1 | killed |
+| M06 | R2: raw `$this.Json.Schedules` passed (old code) | 2 / 2 | killed |
+| M07 | R2: array branch returns only the first schedule | 4 / 4 | killed |
+| M08 | R3: ConvertToLocalTime never converts | 2 / 0 | killed (7 only, by design) |
+| M09 | R3: OZOSchedule StartTime raw (old code) | 1 / 0 | killed (7 only) |
+| M10 | R3: OZOOnceDateTime DateTime raw (old code) | 1 / 0 | killed (7 only) |
+| M11 | R4: ReadUtf8JsonFile never used (old code) | 0 / 1 | killed (5.1 only, by design) |
+| M12 | R4: lenient UTF-8 decoding | 0 / 1 | killed (5.1 only) |
+| M13 | R4: BOM check removed | 4 / 4 | killed |
+| M14 | R4: all-ASCII shortcut removed | 0 / 0 | survived (equivalent) |
+| M15 | R4: non-file guard removed | 0 / 0 | survived (equivalent) |
+| M16 | R5: FileSystem provider check removed | 1 / 1 | killed |
+| M17 | R5: 2-argument path resolver (old code) | 3 / 3 | killed |
+| M18 | R5: resolve Catch throws instead of returning the record | 3 / 3 | killed |
+| M19 | MEDIUM-1: `/S` dropped | 3 / 3 | killed (string tests; behaviour is the same with outer quotes kept) |
+| M20 | MEDIUM-1: closing outer quote dropped | 4 / 4 | killed, including the behaviour test |
+| M21 | MEDIUM-1: old `/Q /C` form (old code) | 4 / 4 | killed, including the behaviour test |
+| M22 | MEDIUM-1 reader: new-format regex never matches | 4 / 4 | killed |
+| M23 | MEDIUM-1 reader: old-format fallback removed | 7 / 7 | killed |
+| M24 | MEDIUM-1 reader: trailing `"` kept in Parameters | 4 / 4 | killed |
+| M25 | MEDIUM-1 reader: `^` anchor removed | 0 / 0 | survived (equivalent, inferred) |
+| M26 | L1: bare `powershell.exe` | 1 / 1 | killed |
+| M27 | L1: bare `cmd.exe` | 1 / 1 | killed |
+| M28 | L1 reader: Execute must be exactly `powershell.exe` | 8 / 8 | killed |
+| M29 | L1 reader: Execute must be exactly `cmd.exe` | 3 / 3 | killed |
+| M30 | L1: `GetFolderPath("SystemX86")` | 2 / 2 | killed |
+| M31 | Pin: ModuleVersion 1.2.0 | 1 / 1 | killed |
+| M32 | Pin: GUID changed | 1 / 1 | killed |
+| M33 | Pin: bare `"OZOLogger"` | 1 / 1 | killed |
+| M34 | Pin: `RequiredVersion` instead of `ModuleVersion` | 1 / 1 | killed |
+| M35 | Help: blank line removed in all 7 functions | 7 / 7 | killed |
+| M36 | Help: blank line removed in Get only | 1 / 1 | killed |
+| M37 | Licence: SPDX `GPL-2.0-or-later` | 1 / 1 | killed |
+| M38 | Licence: psm1 year 2025 | 1 / 1 | killed |
+| M39 | Licence: "version 2 (GPL-2.0)" | 1 / 1 | killed |
+| M40 | Manifest: Author adds Copilot | 1 / 1 | killed |
+| M41 | Manifest: "GNU Public License" | 1 / 1 | killed |
+| M42 | Licence: module LICENSE copy altered | 1 / 1 | killed |
+| M43 | Manifest re-encoded as UTF-16LE | 2 / 2 | killed |
+| M44 | Harness: Get-ScheduledTask mock outside module scope | 168 / 168 | killed (the canary throws) |
+| M45 | Harness: Module.Tests BeforeAll throws | 31 + container | killed |
+| M46 | Runner: a test file fails to parse | container failed | killed since `2247556` (runner exits 1; it exited 0 before) |
+
+Not exercised: the runner's elevation refusal and its skip-warning path.
+Future CI on `windows-latest` (UTC) would skip three R3 tests; set a
+non-UTC zone (`tzutil /s`) in the job.
 
 ### Open code issues (found by Commela, 2026-12-03; D1 fixed)
 
@@ -162,18 +271,13 @@ terminating, and the caller can catch it. **Verified**.
 
 ### Licence and manifest findings (Lawra, 2026-12-05)
 
-Found while reviewing OZO-PowerShell-Script-Template; not yet fixed. Fix
-them at the next touch, following "Copyright notices" in the global
-`CLAUDE.md` (GPL-2.0-only, a copyright line, a README License section).
-
-- `OZOTaskScheduler/OZOTaskScheduler.psd1:19` says "GNU Public License";
-  it should be "GNU General Public License, version 2 only (GPL-2.0-only)",
-  and there's no copyright line. **Verified** (reading).
-- `OZOTaskScheduler.psd1:15`: `Author` names "GitHub Copilot (Claude Sonnet
-  5)" beside the human. Lawra suggests keeping `Author` human and crediting
-  AI help only in the README Acknowledgements, since US copyright doesn't
-  recognise AI authorship. Not urgent; the human decides. **Verified**
-  (reading).
+Found while reviewing OZO-PowerShell-Script-Template; **resolved in 1.1.1**
+(manifest Copyright and human-only Author, psm1 GPL-2.0-only notice with
+SPDX line after `#Requires`, LICENSE in the module folder, README License,
+Security and Trademarks sections, SECURITY.md). Lawra re-reviewed on
+2026-12-08: no licence blockers. Copyright is the single year 2026 (first
+commit 2026-08-26). `Module.Tests.ps1` pins all of it (mutants M37-M43).
+**Verified**.
 
 ## Architecture and key facts
 
@@ -225,10 +329,9 @@ them at the next touch, following "Copyright notices" in the global
 
 ### Help: possible stray "Parameters" in .NOTES (Commela, 2026-12-07)
 
-Found in OZOLogger: a `# Parameters` comment directly after a help block's
-`#>` is appended to `.NOTES` by Get-Help (a known pitfall in
-`claude/knowledge/powershell-pitfalls.md`). OZOTaskScheduler's functions
-have the same adjacency, so their help probably ends `.NOTES` with a stray
-"Parameters". **Inferred**, not checked (the module needs elevation to
-import). Fix: a blank line between `#>` and the comment; confirm in an
-elevated session during the next pass.
+A `# Parameters` comment directly after a help block's `#>` is appended to
+`.NOTES` by Get-Help (pitfall in `claude/knowledge/powershell-pitfalls.md`).
+All seven functions had it. **Fixed in 1.1.1** (a blank line after each
+`#>`), with a test. No elevation was needed: Get-Help works on the module
+loaded by the unit tests' import helper, so `Module.Tests.ps1` checks it.
+**Verified** (2026-12-08, failed 7 tests before the fix in both editions).

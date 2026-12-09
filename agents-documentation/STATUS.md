@@ -1,20 +1,27 @@
 # Status: resume here
 
-Last handoff: 2026-12-07
+Last handoff: 2026-12-09
 
-Version **1.1.0** is released: merged as PR #4 on 2026-12-03, GitHub
-release `v1.1.0`, and on the PowerShell Gallery (published 2026-12-06,
-checked with `Find-Module` on 2026-12-07). It carries the Pester unit suite,
-fixes for all known bugs (per-bug status in
-[KNOWLEDGE.md](KNOWLEDGE.md#code-bugs-status)), PowerShell 7 support and
-Commela's docs. Test evidence from 2026-12-03: 152 unit tests passed in
-PS 7.6.10 and 5.1, integration test passed in the OZO AD lab (details in
-LOG.md).
+The **1.1.1 cycle is finished on `development`** and ready for
+merge-release (PLAN M7 done, M8 next). The changes:
 
-This repo is next in line in the OZO Systems Automation PowerShell modules
-pass (global STATUS), after OZO, OZOAD, OZOStrings, OZORegistry and
-OZOFiles. The human expects mostly a documentation pass; Pshelly decides
-whether the code needs anything.
+- licence notices and a human-only Author;
+- the manifest re-encoded to UTF-8 with a BOM;
+- the help `.NOTES` fix;
+- Pshelly's fixes R1-R5;
+- OZOLogger required at 1.2.1 or later, by GUID;
+- PaulBlart's MEDIUM-1 (cmd `/S` quoting) and L1 (full System32 paths),
+  proven in the AD lab;
+- the HIGH-1 and HIGH-2 docs (examples moved off `C:\Temp`, plus a
+  security section);
+- Verified-Upgrade, and Lawra's README items.
+
+Contesta's final run is **green and sound**: 208 passed in pwsh 7.6.10
+and in Windows PowerShell 5.1, PSScriptAnalyzer reported 0 findings, and
+43 of 46 mutants were killed (the 3 survivors are equivalent). The mutant
+record is in [KNOWLEDGE.md](KNOWLEDGE.md#contestas-mutation-record-2026-12-09-at-26e1024-and-2247556).
+Every item and its status is in KNOWLEDGE.md, "Version 1.1.1"; the
+decisions are in [DECISIONS.md](DECISIONS.md).
 
 ## Blocker
 
@@ -22,35 +29,42 @@ None.
 
 ## Next steps
 
-1. **Licence notices** (Lawra, KNOWLEDGE.md "Licence and manifest
-   findings", and
-   `~/Git/Orchestrator/claude/global-projects/ozo-systems-automation/LICENCE-SWEEP-2026-12-07.md`):
-   manifest Copyright `Copyright (C) 2026 Andy Lievertz` with the
-   GPL-2.0-only wording (it says "GNU Public License" today); `Author`
-   human only (the human decided 2026-12-07); README credit says Copilot
-   "assisted", not "co-author" (keep the Sonic sentence unchanged); psm1
-   header with SPDX line; LICENSE copied into the module folder;
-   SECURITY.md; `.gitattributes`.
-2. **Manifest encoding:** convert the UTF-16LE manifest to UTF-8 with BOM
-   (family decision, 2026-12-07) and update the test that pins UTF-16LE.
-3. **Help:** check for the stray "Parameters" at the end of each `.NOTES`
-   (KNOWLEDGE.md, "Help: possible stray Parameters"); needs an elevated
-   session to import.
-4. **Pshelly's look** at the code with what the team learned since
-   2026-12-03 (OZOLogger 1.2.0 changed its fallback and error containment;
-   see OZOLogger's REVIEW-2026-12-07.md). Then Commela's docs pass and
-   Contesta's run.
-5. **Later, optional:** D3 (a not-found name logs two errors); 2.0.0 error
-   redesign together with OZOLogger's S1 (D2); a CI job.
+1. **merge-release** (the `merge-release` skill). Version 1.1.1:
+   - set `ModuleVersion` to `'1.1.1'` in `OZOTaskScheduler/OZOTaskScheduler.psd1`
+     (it still reads 1.1.0);
+   - the CHANGELOG rows already say 1.1.1;
+   - the copyright year stays 2026.
+   Draft the squash message and the release notes for the human's
+   approval. The notes should cover R1-R5, MEDIUM-1, L1, the OZOLogger
+   1.2.1 requirement (update OZOLogger first, see Verified-Upgrade), and
+   the docs security section.
+2. **The human signs and publishes** with OZO-Publish-PowerShell 2.0.0.
+3. **Verify the release**, following
+   `~/Git/Orchestrator/claude/knowledge/powershell-gallery-publishing.md`
+   ("Checking a release after the human publishes"):
+   - Save-Module 1.1.1 into a fresh scratch folder;
+   - check that **both** `.psd1` and `.psm1` are Valid, signed by
+     `19427FB7...529D` and timestamped (the 1.1.0 `.psd1` slipped out
+     unsigned);
+   - check that RequiredModules shows OZOLogger 1.2.1 by GUID;
+   - run the independent Verified-Upgrade check.
+   Then update PLAN M8, the standards tracker and the global STATUS.
+4. **Optional, not blocking:** a live AtLogon task with the new action
+   format (only SYSTEM tasks ran in the lab; the format doesn't depend on
+   the principal, but that's inferred).
+5. **Later:** a 2.0.0 cycle for the error redesign (D2, L3), together
+   with OZOLogger's S1; strict mode (KNOWLEDGE.md); D3; a CI job (set a
+   non-UTC time zone, or three R3 tests skip).
 
 ## Done but unverified
 
+- Whether `Update-Module` from 1.1.0 (unsigned `.psd1`) to 1.1.1 raises a
+  publisher error. The docs make no claim; check it at step 3.
+- An AtLogon-only task with the new full-path action (step 4).
 - A user who logs on after another user's run has finished got a run even
-  before the bug 9b fix (inferred).
-- The `### Default (Default)` Syntax heading and the `WhatIf` example
-  outputs on the docs pages.
+  before the bug 9b fix (inferred, 2026-12-03).
 
 ## Open questions
 
 - Add a `windows-latest` GitHub Actions job for the unit suite?
-- When to plan 2.0.0 (error-stream redesign, D2)?
+- When to plan 2.0.0 (the error-stream redesign, D2 and L3)?

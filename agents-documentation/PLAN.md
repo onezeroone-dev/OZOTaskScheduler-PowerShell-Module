@@ -34,9 +34,16 @@ Legend: `[x]` done | `[~]` in progress | `[ ]` pending | `[-]` dropped
 - [x] **M6: Gallery release 1.1.0**: merged (PR #4) 2026-12-03, GitHub
   release v1.1.0, published to the PowerShell Gallery 2026-12-06 (checked
   with `Find-Module` 2026-12-07).
-- [ ] **M7: Bring up to the 2026-12-07 standard**: licence notices,
-  UTF-8 manifest, SECURITY.md, `.gitattributes`, help check, Pshelly's
-  look, Commela, Contesta (STATUS next steps).
+- [x] **M7: Bring up to the 2026-12-07 standard**: licence notices,
+  UTF-8 manifest, SECURITY.md, `.gitattributes`, help fix, Pshelly's
+  review (R1-R5), PaulBlart's security review (MEDIUM-1, L1-L6; the Highs
+  as docs), Lawra, Commela. Done 2026-12-09; evidence: Contesta's final run
+  green and sound, 208 passed in pwsh 7 and 5.1, 43 of 46 mutants killed
+  (3 equivalent); the AD lab check of the new actions and the integration
+  test passed in 5.1 and 7 (KNOWLEDGE.md).
+- [ ] **M8: Release 1.1.1**: merge-release; the human signs and publishes
+  with OZO-Publish-PowerShell 2.0.0; the consultant verifies (both files
+  signed; the Gallery's 1.1.0 `.psd1` was unsigned).
 
 ## Plan variants
 
