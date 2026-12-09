@@ -499,4 +499,167 @@ Describe "Regression tests" {
             [String]$script:OZOTestTasks[0].Settings.MultipleInstances | Should -Be "IgnoreNew"
         }
     }
+    # Review 2026-12-08 (Pshelly): R1-R5
+    Describe "R1: a RandomDelay that isn't a number makes that trigger invalid instead of throwing" {
+        It "OZOSchedule is invalid, and doesn't throw, when RandomDelay is 'abc'" {
+            InModuleScope OZOTaskScheduler {
+                ([OZOSchedule]::new([PSCustomObject]@{ WeekDay = "Monday"; StartTime = "8:00 AM"; RandomDelay = "abc" })).Valid | Should -BeFalse
+            }
+        }
+        It "OZOOnceDateTime is invalid, and doesn't throw, when RandomDelay is 'abc'" {
+            InModuleScope OZOTaskScheduler {
+                ([OZOOnceDateTime]::new([PSCustomObject]@{ DateTime = "2099-12-31T09:00:00"; RandomDelay = "abc" })).Valid | Should -BeFalse
+            }
+        }
+        It "still reads a RandomDelay given as a numeric string" {
+            InModuleScope OZOTaskScheduler {
+                $Schedule = [OZOSchedule]::new([PSCustomObject]@{ WeekDay = "Monday"; StartTime = "8:00 AM"; RandomDelay = "30" })
+                $Schedule.Valid | Should -BeTrue
+                $Schedule.RandomDelay | Should -Be 30
+            }
+        }
+        It "still treats a missing RandomDelay as 0" {
+            InModuleScope OZOTaskScheduler {
+                $Schedule = [OZOSchedule]::new([PSCustomObject]@{ WeekDay = "Monday"; StartTime = "8:00 AM" })
+                $Schedule.Valid | Should -BeTrue
+                $Schedule.RandomDelay | Should -Be 0
+            }
+        }
+        It "New-OZOScheduledTask registers the valid schedules and skips the one with a bad RandomDelay" {
+            $script:Definition.AtReboot = $false
+            $script:Definition.Scheduled = $true
+            $script:Definition.Schedules = @(
+                [PSCustomObject]@{ WeekDay = "Monday"; StartTime = "8:00 AM"; RandomDelay = "abc" }
+                [PSCustomObject]@{ WeekDay = "Friday"; StartTime = "8:00 AM"; RandomDelay = 0 }
+            )
+            { New-OZOScheduledTask -JsonString ($script:Definition | ConvertTo-Json -Depth 5 -Compress) } | Should -Not -Throw
+            @($script:OZOTestTasks[0].Triggers | Where-Object { $_.CimClass.CimClassName -eq "MSFT_TaskWeeklyTrigger" }).Count | Should -Be 1
+        }
+        It "New-OZOScheduledTask logs an error and creates nothing when Once is the only trigger and its RandomDelay is bad" {
+            $script:Definition.AtReboot = $false
+            $script:Definition.Once = $true
+            $script:Definition.OnceDateTime = [PSCustomObject]@{ DateTime = "2099-12-31T09:00:00"; RandomDelay = "abc" }
+            { New-OZOScheduledTask -JsonString ($script:Definition | ConvertTo-Json -Depth 5 -Compress) } | Should -Not -Throw
+            $script:OZOTestTasks.Count | Should -Be 0
+            (Get-OZOTestLogMessage -Level Error) -join "`n" | Should -Match "OnceDateTime is not valid"
+        }
+    }
+    Describe "R2: Schedules given as one object, or as version 1.0.x's 5.1 export wrapper, are read" {
+        BeforeEach {
+            $script:Definition.AtReboot = $false
+            $script:Definition.Scheduled = $true
+            $script:Json = $script:Definition | ConvertTo-Json -Depth 5 -Compress
+        }
+        It "reads a single schedule object that isn't in a list" {
+            $Json = $script:Json -replace '"Schedules":\[\]', '"Schedules":{"WeekDay":"Monday","StartTime":"8:00 AM","RandomDelay":0}'
+            $Json | Should -Match '"Schedules":\{'
+            { New-OZOScheduledTask -JsonString $Json } | Should -Not -Throw
+            @($script:OZOTestTasks[0].Triggers | Where-Object { $_.CimClass.CimClassName -eq "MSFT_TaskWeeklyTrigger" }).Count | Should -Be 1
+        }
+        It "reads the {value, Count} wrapper that version 1.0.x wrote in Windows PowerShell 5.1" {
+            $Json = $script:Json -replace '"Schedules":\[\]', '"Schedules":{"value":[{"WeekDay":"Monday","StartTime":"8:00 AM","RandomDelay":0}],"Count":1}'
+            $Json | Should -Match '"value":\['
+            { New-OZOScheduledTask -JsonString $Json } | Should -Not -Throw
+            @($script:OZOTestTasks[0].Triggers | Where-Object { $_.CimClass.CimClassName -eq "MSFT_TaskWeeklyTrigger" }).Count | Should -Be 1
+        }
+        It "still reads a list of schedules" {
+            $Json = $script:Json -replace '"Schedules":\[\]', '"Schedules":[{"WeekDay":"Monday","StartTime":"8:00 AM","RandomDelay":0},{"WeekDay":"Friday","StartTime":"8:00 AM","RandomDelay":0}]'
+            New-OZOScheduledTask -JsonString $Json
+            @($script:OZOTestTasks[0].Triggers | Where-Object { $_.CimClass.CimClassName -eq "MSFT_TaskWeeklyTrigger" }).Count | Should -Be 2
+        }
+    }
+    Describe "R3: a UTC date or time is registered at the right moment in PowerShell 7" {
+        BeforeEach {
+            # A machine on UTC can't tell the right moment from the wrong one
+            $script:LocalOffsetIsZero = ([TimeZoneInfo]::Local.GetUtcOffset([DateTime]::new(2099, 12, 31)) -eq [TimeSpan]::Zero)
+            $script:Definition.AtReboot = $false
+        }
+        It "registers a OnceDateTime of <DateTime> at <ExpectedUtc> UTC" -ForEach @(
+            @{ DateTime = "2099-12-31T09:00:00Z"; ExpectedUtc = "2099-12-31 09:00" }
+            @{ DateTime = "2099-12-31T09:00:00+02:00"; ExpectedUtc = "2099-12-31 07:00" }
+        ) {
+            If ($script:LocalOffsetIsZero) { Set-ItResult -Skipped -Because "the local time zone is UTC" }
+            $script:Definition.Once = $true
+            $script:Definition.OnceDateTime = [PSCustomObject]@{ DateTime = $DateTime; RandomDelay = 0 }
+            New-OZOScheduledTask -JsonString ($script:Definition | ConvertTo-Json -Depth 5 -Compress)
+            $StartBoundary = [String]$script:OZOTestTasks[0].Triggers[0].StartBoundary
+            $StartBoundary | Should -Not -BeNullOrEmpty
+            [DateTimeOffset]::Parse($StartBoundary, [System.Globalization.CultureInfo]::InvariantCulture).UtcDateTime.ToString("yyyy-MM-dd HH:mm", [System.Globalization.CultureInfo]::InvariantCulture) | Should -Be $ExpectedUtc
+        }
+        It "registers a weekly StartTime given in UTC at the matching local time" {
+            If ($script:LocalOffsetIsZero) { Set-ItResult -Skipped -Because "the local time zone is UTC" }
+            $script:Definition.Scheduled = $true
+            $script:Definition.Schedules = @([PSCustomObject]@{ WeekDay = "Friday"; StartTime = "2099-12-31T20:00:00Z"; RandomDelay = 0 })
+            New-OZOScheduledTask -JsonString ($script:Definition | ConvertTo-Json -Depth 5 -Compress)
+            $StartBoundary = [String]$script:OZOTestTasks[0].Triggers[0].StartBoundary
+            $StartBoundary | Should -Not -BeNullOrEmpty
+            $Expected = [DateTimeOffset]::Parse("2099-12-31T20:00:00Z", [System.Globalization.CultureInfo]::InvariantCulture).LocalDateTime.ToString("HH:mm", [System.Globalization.CultureInfo]::InvariantCulture)
+            [DateTimeOffset]::Parse($StartBoundary, [System.Globalization.CultureInfo]::InvariantCulture).LocalDateTime.ToString("HH:mm", [System.Globalization.CultureInfo]::InvariantCulture) | Should -Be $Expected
+        }
+        It "still registers a OnceDateTime without an offset in local time" {
+            $script:Definition.Once = $true
+            $script:Definition.OnceDateTime = [PSCustomObject]@{ DateTime = "2099-12-31T09:00:00"; RandomDelay = 0 }
+            New-OZOScheduledTask -JsonString ($script:Definition | ConvertTo-Json -Depth 5 -Compress)
+            $StartBoundary = [String]$script:OZOTestTasks[0].Triggers[0].StartBoundary
+            [DateTimeOffset]::Parse($StartBoundary, [System.Globalization.CultureInfo]::InvariantCulture).LocalDateTime.ToString("yyyy-MM-dd HH:mm", [System.Globalization.CultureInfo]::InvariantCulture) | Should -Be "2099-12-31 09:00"
+        }
+    }
+    Describe "R4: a JSON file in UTF-8 without a byte order mark is read as UTF-8" {
+        BeforeEach {
+            $script:JsonFile = Join-Path -Path $TestDrive -ChildPath "Definition.json"
+            $script:Name = "Sauvegarde nocturne " + [Char]0x00E9 + "t" + [Char]0x00E9
+        }
+        It "reads a non-ASCII task name from a UTF-8 file without a BOM" {
+            $script:Definition.Name = $script:Name
+            [System.IO.File]::WriteAllText($script:JsonFile, ($script:Definition | ConvertTo-Json -Depth 5), [System.Text.UTF8Encoding]::new($false))
+            New-OZOScheduledTask -JsonFile $script:JsonFile
+            $script:OZOTestTasks[0].TaskName | Should -BeExactly $script:Name
+        }
+        It "still reads a UTF-8 file with a BOM" {
+            $script:Definition.Name = $script:Name
+            [System.IO.File]::WriteAllText($script:JsonFile, ($script:Definition | ConvertTo-Json -Depth 5), [System.Text.UTF8Encoding]::new($true))
+            New-OZOScheduledTask -JsonFile $script:JsonFile
+            $script:OZOTestTasks[0].TaskName | Should -BeExactly $script:Name
+        }
+        It "still reads a file that isn't valid UTF-8 as Get-Content does in this edition" {
+            # Write the name with the single byte 0xE9, as a Windows-1252 editor would; it isn't valid UTF-8
+            $script:Definition.Name = "Sauvegarde #"
+            [Byte[]] $Bytes = [System.Text.Encoding]::ASCII.GetBytes(($script:Definition | ConvertTo-Json -Depth 5))
+            $Index = [Array]::IndexOf($Bytes, [Byte]0x23)
+            $Index | Should -BeGreaterThan 0
+            $Bytes[$Index] = 0xE9
+            [System.IO.File]::WriteAllBytes($script:JsonFile, $Bytes)
+            $Expected = (Get-Content -LiteralPath $script:JsonFile -Raw | ConvertFrom-Json).Name
+            New-OZOScheduledTask -JsonFile $script:JsonFile
+            $script:OZOTestTasks[0].TaskName | Should -BeExactly $Expected
+        }
+    }
+    Describe "R5: Export reports a bad OutFile path as an ordinary error and writes nothing elsewhere" {
+        BeforeEach {
+            $script:OZOTestTasks.Add((New-OZOTestScheduledTask -TaskName "Example"))
+            $script:MissingDrive = [String](@([Char[]](90..68) | Where-Object { $null -eq (Get-PSDrive -Name ([String]$_) -ErrorAction SilentlyContinue) })[0])
+            $script:MissingDrive | Should -Not -BeNullOrEmpty
+        }
+        It "-ErrorAction SilentlyContinue contains the error for a drive that doesn't exist" {
+            { Export-OZOScheduledTask -TaskName "Example" -OutFile ($script:MissingDrive + ":\Export.json") -ErrorAction SilentlyContinue } | Should -Not -Throw
+        }
+        It "writes one error, the failure verbose message and an OZOLogger error for a drive that doesn't exist" {
+            $Verbose = Export-OZOScheduledTask -TaskName "Example" -OutFile ($script:MissingDrive + ":\Export.json") -Verbose -ErrorAction SilentlyContinue -ErrorVariable WriteErrors 4>&1 | Where-Object { $_ -is [System.Management.Automation.VerboseRecord] }
+            @($WriteErrors).Count | Should -Be 1
+            ($Verbose.Message -join "`n") | Should -Match "Failed to export the task 'Example'"
+            (Get-OZOTestLogMessage -Level Error) -join "`n" | Should -Match "Failed to write the Example task to"
+        }
+        It "refuses a path outside the file system, such as Variable:\, and writes no file in the process folder" {
+            $ProcessFolder = [Environment]::CurrentDirectory
+            [Environment]::CurrentDirectory = (Get-PSDrive -Name TestDrive).Root
+            Try {
+                $Verbose = Export-OZOScheduledTask -TaskName "Example" -OutFile "Variable:\OZOExport.json" -Verbose -ErrorAction SilentlyContinue -ErrorVariable WriteErrors 4>&1 | Where-Object { $_ -is [System.Management.Automation.VerboseRecord] }
+            } Finally {
+                [Environment]::CurrentDirectory = $ProcessFolder
+            }
+            Test-Path -LiteralPath (Join-Path -Path (Get-PSDrive -Name TestDrive).Root -ChildPath "OZOExport.json") | Should -BeFalse
+            @($WriteErrors).Count | Should -Be 1
+            ($Verbose.Message -join "`n") | Should -Not -Match "Exported the task"
+        }
+    }
 }
