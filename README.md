@@ -142,6 +142,6 @@ Most tasks run as the SYSTEM account, and a task with only an `AtLogon` trigger 
 
 ## Acknowledgements
 
-Special thanks to my employer, [Sonic Healthcare USA](https://sonichealthcareusa.com), who supports the growth of my PowerShell skillset and enables me to contribute portions of my work product to the PowerShell community. Thanks also to GitHub Copilot (Claude Sonnet 5), which assisted with this module by pairing on design reviews, the `Once`/`Settings` feature work, `GetExistingTask()`, and the integration test suite.
+Special thanks to my employer, [Sonic Healthcare USA](https://sonichealthcareusa.com), who supports the growth of my PowerShell skillset and enables me to contribute portions of my work product to the PowerShell community. Thanks also to GitHub Copilot, which assisted with this module by pairing on design reviews, the `Once`/`Settings` feature work, `GetExistingTask()`, and the integration test suite.
 
 The maintainer wrote versions 1.0.0 and 1.0.1 of this module, with GitHub Copilot's help as described above. Version 1.1.0 and later were developed with Claude (Anthropic) through Claude Code. The maintainer directed and reviewed the AI-assisted work and remains responsible for the whole module.
