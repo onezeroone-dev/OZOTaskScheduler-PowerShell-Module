@@ -1,5 +1,7 @@
 # OZOTaskScheduler: unit tests and code fixes (Pshelly review)
 
+Status: **Done** 2026-12-03. M2 to M4 finished; v1.1.0 released.
+
 ## Context
 
 Commela's documentation pass (merged 2026-12-03) left the code work to Pshelly. The work is in `agents-documentation/STATUS.md` and `KNOWLEDGE.md`:

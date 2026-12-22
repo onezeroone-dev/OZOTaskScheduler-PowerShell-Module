@@ -51,4 +51,4 @@ Legend: `[x]` done | `[~]` in progress | `[ ]` pending | `[-]` dropped
 ## Plan variants
 
 - [unit-tests-and-fixes plan 1](plans/ozotaskscheduler-powershell-module-unit-tests-and-fixes-plan-1.md):
-  selected and approved 2026-12-03 (covers M2-M4). No other variants.
+  approved 2026-12-03 (covers M2-M4); Done 2026-12-03. No other variants.
